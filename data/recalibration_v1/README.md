@@ -10,7 +10,7 @@
 | baseline_short_01.mp4 | YouTube xZuclLnma_0 (shorts) | 9.89s | 거의 고정 쇼츠, 720x1280, 30fps |
 | baseline_short_02.mp4 | YouTube 29wjCt7LkVI (shorts) | 19.37s | 약간 흔들림 쇼츠, 1080x1920, 30fps |
 | baseline_slowmo_01.mp4 | YouTube MTXi7JpAYFU | 31.32s | 슬로모션, 640x480, 29.97fps. 정적 각도 (Trunk/Knee/FSP)만 분석, cadence·stride duration 분석 X |
-| jaemin_side/ | Drive 폴더 (재민 측면 박힌 영역) | TBD | 본인 수동 다운로드 박힐 영역, 5/13 baseline 정합 |
+| jaemin_side/baseline_jaemin_01.mp4 | Drive (재민 직접 촬영) | 32.73s | 1080x1920 (raw 1920x1080 + rotation -90), 120fps → 30fps grid cap. 5/13 Vertical Slice baseline (3.9°) 정합 |
 
 ### fsp/ (Foot Strike Pattern)
 | 파일명 | 출처 | duration | catch |
@@ -28,8 +28,8 @@
 ### trunk_forward/ (Trunk Lean 과도)
 | 파일명 | 출처 | duration | catch |
 |---|---|---|---|
-| trunk_forward_01.mp4 | Drive 1B4k7ZBVTC | TBD | 본인 수동 다운로드 박힐 영역 |
-| trunk_forward_02.mp4 | Drive 1nAmWuo7uv | TBD | 본인 수동 다운로드 박힐 영역 |
+| trunk_forward_01.mp4 | Drive (재민 공유) | 26.19s | 1080x1920, 30fps. Trunk Lean 과도 케이스 |
+| trunk_forward_02.mp4 | Drive (재민 공유) | 14.88s | 1080x1920, 30fps. Trunk Lean 과도 케이스 |
 
 ### phase_9a/ (주변 인물 검증용)
 - 5/24 (토) 본인 촬영 박힐 영역 (본가 헬스장)
