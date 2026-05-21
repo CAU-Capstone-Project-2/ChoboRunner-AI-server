@@ -56,7 +56,10 @@ desktop.ini
 # ============================================================
 # Project-specific (영상, 모델, 산출물)
 # ============================================================
-data/
+data/**/*
+!data/**/
+# data/ 박힌 영역 안 README는 catch 박힘 (영상 출처 매핑)
+!data/**/README.md
 samples/*.mp4
 models/*.task
 storage/

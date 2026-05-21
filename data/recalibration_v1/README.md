@@ -1,0 +1,50 @@
+# data/recalibration_v1/ — 임계값 재교정 영상 영역
+
+## 영상 출처 매핑
+
+### baseline/ (정상 러닝)
+| 파일명 | 출처 | duration | catch |
+|---|---|---|---|
+| baseline_long_01.mp4 | YouTube Enf3sp3dNtE | 11:32 | 11분 32초 정상 러닝, 1920x1080, 29.97fps |
+| baseline_short_01.mp4 | YouTube xZuclLnma_0 (shorts) | 9.89s | 거의 고정 쇼츠, 720x1280, 30fps |
+| baseline_short_02.mp4 | YouTube 29wjCt7LkVI (shorts) | 19.37s | 약간 흔들림 쇼츠, 1080x1920, 30fps |
+| baseline_slowmo_01.mp4 | YouTube MTXi7JpAYFU | 31.32s | 슬로모션, 640x480, 29.97fps |
+| jaemin_side/ | Drive 폴더 (재민 측면 박힌 영역) | TBD | 본인 수동 다운로드 박힐 영역, 5/13 baseline 정합 |
+
+### fsp/ (Foot Strike Pattern)
+| 파일명 | 출처 | duration | catch |
+|---|---|---|---|
+| fsp_midfoot_01_raw.mp4 | YouTube TcZKw_hV6QE (shorts) | 79.99s | mid foot, 1080x1920, 30fps. 중간 컷 편집 필요 |
+| fsp_midfoot_01_trim.mp4 | 위 trim | TBD | 본인 시청 박힌 후 catch |
+
+### knee/ (Initial Knee Flexion)
+| 파일명 | 출처 | duration | catch |
+|---|---|---|---|
+| knee_overstride_01_raw.mp4 | YouTube UvBaPaGlxWg (shorts) | 11.98s | 12초 영상, 1080x1920, 29.92fps. 정상 + 오버 분리 박힐 영역 |
+| knee_overstride_01_normal.mp4 | 위 trim (정상 구간) | TBD | 본인 시청 박힌 후 catch |
+| knee_overstride_01_overstride.mp4 | 위 trim (오버 구간) | TBD | 본인 시청 박힌 후 catch |
+
+### trunk_forward/ (Trunk Lean 과도)
+| 파일명 | 출처 | duration | catch |
+|---|---|---|---|
+| trunk_forward_01.mp4 | Drive 1B4k7ZBVTC | TBD | 본인 수동 다운로드 박힐 영역 |
+| trunk_forward_02.mp4 | Drive 1nAmWuo7uv | TBD | 본인 수동 다운로드 박힐 영역 |
+
+### phase_9a/ (주변 인물 검증용)
+- 5/24 (토) 본인 촬영 박힐 영역 (본가 헬스장)
+
+### v2_rear/ (후면 영상, v2 후속)
+- 미수집
+
+## 명명 규칙
+
+`{category}_{characteristic}_{sequence}[_{stage}].mp4`
+
+- category: baseline / fsp / knee / trunk_forward / phase_9a / v2_rear
+- characteristic: long / short / slowmo / midfoot / overstride / jaemin / ...
+- sequence: 01, 02, ... (카테고리 + 특성 내 순번)
+- stage: raw / trim / normal / overstride / ... (편집 단계, 선택)
+
+## .gitignore
+
+data/ 박힌 영역 전체 ignore (line 59) 박힘. 영상 영역 박힌 영역 commit 박지 X.
