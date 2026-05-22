@@ -11,6 +11,7 @@ Docker Container. ChoboRunner AI 서버 컨테이너 설계
 - WebSocket 엔드포인트와 **별개의 healthcheck HTTP 엔드포인트** 설계
 - 컨테이너 런타임 구성 — 포트, 환경변수 override, 비루트 실행, 리소스
 - MediaPipe 모델 파일·OpenCV 의존성 등 컨테이너화에 필요한 **선행 조정 항목**
+- 오버레이 분석 API의 **별도 컨테이너 이미지**(`Dockerfile.overlay`) — WS 추론 서버와 분리 빌드·배포 (§10)
 
 ### 이 문서가 정의하지 않는 것
 
@@ -372,9 +373,84 @@ docker run -d \
 
 ---
 
-## 10. 변경 이력
+## 10. 오버레이 분석 API 컨테이너 (server.overlay)
+
+§2~§9는 WebSocket 추론 서버(`server.main:app`) 컨테이너를 다룬다. **오버레이 분석 API**(`POST /analyze/overlay`, 영상 오버레이 설계)는 그와 분리된 **별도 컨테이너 이미지**로 빌드·배포한다. 빌드 구조는 동일하므로 본 절은 차이점만 정리한다.
+
+### 10-1. 컨테이너화 대상
+
+| 항목 | 값 |
+| --- | --- |
+| 컨테이너가 담는 것 | uvicorn으로 구동되는 `server.overlay.main:app` (FastAPI) |
+| 노출 엔드포인트 | `POST /analyze/overlay` (HTTP, 영상 오버레이 설계 §4.2) + `GET /healthz` |
+| 노출 포트 | `8000` (추론 서버와 동일 — 단, **별도 컨테이너/호스트**에 배포) |
+| 베이스 이미지 | `python:3.11-slim` (추론 서버와 동일) |
+| Dockerfile | `Dockerfile.overlay` (레포 루트, 루트 `Dockerfile`과 별개) |
+
+`POST /analyze/overlay`는 원본 영상 S3 key를 받아 오버레이 영상을 합성·업로드하고 결과 key를 반환하는 동기(블로킹) 엔드포인트다 — WebSocket이 아니다. "WS 연결 1개 = `Pipeline` 1개"(§1 #4)에 대응해, 오버레이 컨테이너는 "요청 1건 = `Pipeline` 1개"다.
+
+### 10-2. 빌드 — 루트 Dockerfile과의 차이
+
+`Dockerfile.overlay`는 §3의 멀티 스테이지 설계를 그대로 따른다 — builder에서 `pip install .`, runtime은 venv + `server/` + `assets/models/` 복사. 실질 차이는 **CMD 진입점 하나**다.
+
+| 항목 | 루트 `Dockerfile` | `Dockerfile.overlay` |
+| --- | --- | --- |
+| CMD | `uvicorn server.main:app ...` | `uvicorn server.overlay.main:app ...` |
+| builder / runtime 스테이지 | §3 설계 | 동일 |
+| `apt` 시스템 라이브러리 | `libgl1` 등 (§5) | 동일 |
+| healthcheck | `GET /healthz` | `GET /healthz` (`server.routes.health` 동일 라우터 재사용) |
+
+`.dockerignore`는 빌드 컨텍스트별 전역 파일이라 두 Dockerfile이 공용한다 — 별도 작성 불필요.
+
+### 10-3. 추가 의존성 — S3·ffmpeg
+
+오버레이 앱은 추론 서버에 없는 의존성 2종을 쓴다. 둘 다 `pyproject.toml` `dependencies`에 있어 builder의 `pip install .`이 venv에 함께 담는다.
+
+- **`boto3`** — S3 원본 다운로드·오버레이 업로드 (영상 오버레이 설계 §4.2).
+- **`imageio-ffmpeg`** — 오버레이 합성 결과를 H.264+faststart로 재인코딩하는 ffmpeg. `write_overlay_video`의 mp4v(MPEG-4 Part 2) 출력은 브라우저·Android가 스트리밍 재생을 못 하므로 S3 업로드 전 반드시 재인코딩한다. `imageio-ffmpeg`가 **static 빌드 ffmpeg를 wheel에 번들**하므로 runtime 스테이지에 `apt install ffmpeg`가 **불필요**하다 — 바이너리는 venv 안에 들어가 §3-3 venv 복사로 함께 runtime에 옮겨진다.
+
+> ⚠️ 검증: `imageio-ffmpeg`의 리눅스 static ffmpeg가 `python:3.11-slim`에서 실행되는지 첫 이미지 빌드 시 스모크 테스트로 확정한다 (§9 #7과 동일 성격).
+
+### 10-4. 환경변수
+
+오버레이 앱은 §7-2의 `CHOBO_` override에 더해 S3·오버레이 설정을 쓴다 (`config.py` `S3Config` / `OverlayConfig`).
+
+| 환경변수 | 대상 | 비고 |
+| --- | --- | --- |
+| `CHOBO_S3__BUCKET` | S3 버킷 이름 | **필수** — 미설정 시 `/analyze/overlay` 500 |
+| `CHOBO_S3__REGION` | S3 리전 | 기본 `ap-northeast-2` (⚠️ 실제 버킷 리전 확인) |
+| `CHOBO_S3__ENDPOINT_URL` | S3 호환 엔드포인트 override | 기본 없음(AWS). MinIO 등 테스트용 |
+| `CHOBO_OVERLAY__ANALYSIS_SIDE` | 분석측 | 기본 `left` (v1 고정) |
+
+> **AWS 자격증명**은 `CHOBO_` 설정이 아니라 boto3 기본 자격증명 체인으로 해결한다 — 컨테이너 실행 환경의 IAM role(ECS task role / EC2 instance role) 권장. role을 못 쓰면 `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`를 컨테이너 환경변수로 주입한다. `.env` 파일의 `AWS_*`는 boto3가 읽지 않는다.
+
+### 10-5. `docker run` 예시
+
+```bash
+docker build -f Dockerfile.overlay -t <img>:<tag> .
+
+docker run -d \
+  --name choborunner-overlay \
+  -p 8000:8000 \
+  --restart unless-stopped \
+  --cpus 2 --memory 2g \
+  -e CHOBO_S3__BUCKET=choborunner-videos \
+  -e CHOBO_S3__REGION=ap-northeast-2 \
+  <img>:<tag>
+```
+
+추론 서버 컨테이너와 **동일 8000 포트**를 쓰므로, 같은 호스트에 함께 띄울 경우 호스트 게시 포트(`-p <host>:8000`)를 다르게 잡거나 별도 호스트에 배포한다 (영상 오버레이 설계 — 별도 EC2 배포 전제). 이미지 태그는 추론 서버와 구분한다(예: `jaemin1340/capstone2-ai-overlay`) — §8 태깅 전략은 동일하게 적용.
+
+### 10-6. 리소스
+
+오버레이 합성은 영상 전체에 MediaPipe pose 추론 + 영상 디코딩·인코딩을 수행하는 CPU 바운드 배치 작업이다. 요청 1건이 수십 초~수 분 소요될 수 있다 (영상 오버레이 설계 §2). §7-4의 추론 서버 가이드(`--cpus` 2+, `--memory` 2g)를 시작점으로 하되, 첫 이미지로 실측해 확정한다.
+
+---
+
+## 11. 변경 이력
 
 - 2026-05-18 v1: 초안. AI 서버 Docker 컨테이너 멀티 스테이지 빌드(builder/runtime 분리)·컨테이너 레지스트리 배포·healthcheck 엔드포인트(`GET /healthz`) 설계. OpenCV headless 전환·MediaPipe 모델 확보 전략을 선행 조정 항목으로 명시. 백엔드(재민) 작성, docs/2-4-2와 동일한 인프라/인터페이스 문서 위치.
 - 2026-05-18 v2: §5 OpenCV headless 전환 적용 완료 — `pyproject.toml` 의존성을 `opencv-python-headless`로 교체. 레포에 GUI 호출이 없어 영향 없음 확인. §9 #5 완료 처리.
 - 2026-05-19 v3: §4 전제 정정 — 모델 파일은 `.gitignore`의 `models/*.task`(루트 앵커 패턴)에 매칭되지 않아 실제로는 git에 커밋·추적 중. "CI 빌드 실패" 전제가 사실과 달라 옵션 B(builder fetch)·C(git LFS) 및 `fetch_pose_model.py` 선행 구현 요구 삭제. §9 #6을 **결정**으로, §3 `.dockerignore` 주석의 `.gitignore` 서술 정정.
 - 2026-05-19 v4: 레지스트리 확정 반영 — docs/ci-cd-pipeline 신설에 따라 §9 #8을 Docker Hub `jaemin1340/capstone2-ai`(public)로 **결정**. §7-5 `docker run` 예시·§8 push 단계의 `ghcr.io/<org>` 자리표시자를 실제 레포명으로 교체. §1 "정의하지 않는 것"의 CI 항목을 docs/ci-cd-pipeline 참조로 갱신. §8 태깅 전략에 v1 배포 흐름(`latest` pull + `<git-short-sha>` 추적) 주석 추가.
+- 2026-05-22 v5: §10 신설 — 오버레이 분석 API(`server.overlay.main:app`)를 WS 추론 서버와 분리된 **별도 컨테이너 이미지**(`Dockerfile.overlay`)로 배포하는 설계 반영. 빌드 구조는 §3과 동일, CMD 진입점만 상이. S3(`boto3`)·ffmpeg(`imageio-ffmpeg` 번들, apt 불필요) 추가 의존성·환경변수(`CHOBO_S3__*` / AWS 자격증명) 정리. §1 "정의하는 것"에 두 번째 이미지 명시. 기존 §10(변경 이력)은 §11로 이동.

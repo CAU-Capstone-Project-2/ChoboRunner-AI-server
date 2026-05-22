@@ -10,14 +10,14 @@ name: Build & Deploy AI Server
 
 on:
   push:
-    branches: [main]      # main 푸시(= PR 머지) 시 빌드·푸시·배포
+    branches: [main] # main 푸시(= PR 머지) 시 빌드·푸시·배포
   pull_request:
-    branches: [main]      # main 대상 PR 시 test·빌드 검증 (배포는 안 함)
-  workflow_dispatch:      # 수동 실행도 허용
+    branches: [main] # main 대상 PR 시 test·빌드 검증 (배포는 안 함)
+  workflow_dispatch: # 수동 실행도 허용
 
 env:
   IMAGE: jaemin1340/capstone2-ai
-
+  OVERLAY_IMG: jaemin1340/capstone2-ai-overlay
 jobs:
   # ── 배포 전 테스트 게이트 (docs/ci-cd-pipeline §8 #7) ──
   test:
@@ -41,43 +41,47 @@ jobs:
             libgl1 libglib2.0-0 libgles2 libegl1
 
       - name: 의존성 설치 (dev extras 포함)
-        run: pip install ".[dev]"   # pyproject [project.optional-dependencies] dev
+        run: pip install ".[dev]" # pyproject [project.optional-dependencies] dev
 
       - name: pytest 실행
-        run: pytest                 # testpaths = ["tests"] (pyproject)
+        run: pytest # testpaths = ["tests"] (pyproject)
 
   # ── 이미지 빌드·푸시 (docs/ci-cd-pipeline §3) ──
   #   PR에서는 빌드까지만 — Dockerfile이 깨지지 않는지 검증한다.
   #   login·push는 main push·수동 실행에서만 (PR이 :latest를 덮어쓰지 않게).
   build-push:
-    needs: test                     # 테스트 통과 후에만 빌드·푸시
-    runs-on: ubuntu-latest           # amd64 — EC2와 동일 아키텍처
+    needs: test # 테스트 통과 후에만 빌드·푸시
+    runs-on: ubuntu-latest # amd64 — EC2와 동일 아키텍처
     steps:
       - name: 소스 checkout
         uses: actions/checkout@v4
 
-      - name: Docker Hub 로그인       # push 전 인증 필수 (public 레포라도 push는 인증 필요)
+      - name: Docker Hub 로그인 # push 전 인증 필수 (public 레포라도 push는 인증 필요)
         if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: 이미지 빌드 (latest + git SHA)   # PR 포함 항상 실행 — 빌드 검증
-        run: docker build -t "$IMAGE:latest" -t "$IMAGE:${{ github.sha }}" .
+      - name: 이미지 빌드 (latest + git SHA) # PR 포함 항상 실행 — 빌드 검증
+        run: |
+          docker build -t "$IMAGE:latest" -t "$IMAGE:${{ github.sha }}" .
+          docker build -t "$OVERLAY_IMG:latest" -t "$OVERLAY_IMG:${{ github.sha }}" -f Dockerfile.overlay .
 
       - name: 이미지 push (모든 태그)
         if: github.event_name != 'pull_request'
-        run: docker push --all-tags "$IMAGE"
+        run: |
+          docker push --all-tags "$IMAGE"
+          docker push --all-tags "$OVERLAY_IMG"
 
   # ── EC2 배포 (docs/ci-cd-pipeline §4) ──
   #   PR에서는 잡 전체 스킵 — 미머지 코드는 운영 EC2에 배포하지 않는다.
-  deploy:
-    needs: build-push               # 빌드·푸시 성공 후에만 배포
+  deploy1:
+    needs: build-push # 빌드·푸시 성공 후에만 배포
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - name: EC2 SSH 배포
+      - name: EC2 SSH 배포(ai 서버)
         uses: appleboy/ssh-action@v1
         with:
           host: ${{ secrets.EC2_HOST }}
@@ -91,4 +95,25 @@ jobs:
             docker pull "$IMAGE:latest"
             docker rm -f choborunner-ai 2>/dev/null || true
             docker run --rm -d --name choborunner-ai -p 8000:8000 "$IMAGE:latest"
+            docker image prune -f
+
+  deploy2:
+    needs: build-push
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: EC2 SSH 배포(overlay 서버)
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.EC2_HOST_OVERLAY }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          # pull → 기존 컨테이너 강제 제거 → 신규 실행 → dangling 이미지 정리.
+          # deploy1(ai 서버)과 동일 패턴, IMAGE·컨테이너명만 overlay용으로 교체.
+          script: |
+            IMAGE=jaemin1340/capstone2-ai-overlay
+            cd app
+            docker pull "$IMAGE:latest"
+            docker rm -f choborunner-ai-overlay 2>/dev/null || true
+            docker run --rm -d --name choborunner-ai-overlay -p 8000:8000 --env-file .env "$IMAGE:latest"
             docker image prune -f

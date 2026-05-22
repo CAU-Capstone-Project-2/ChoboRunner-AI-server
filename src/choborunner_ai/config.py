@@ -31,6 +31,7 @@
 """
 
 from pathlib import Path
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -791,6 +792,70 @@ class FeedbackFrequencyConfig(BaseModel):
 
 
 # ============================================================
+# 영상 오버레이 (server/overlay/) — 백엔드 소유 인터페이스 문서
+# ============================================================
+
+
+class S3Config(BaseModel):
+    """오버레이 영상 입출력 S3 버킷 설정 (영상 오버레이 설계 §4.2).
+
+    ⚠️ 자세 지표 임계값이 아니라 인프라 파라미터다. 영상 오버레이 설계는
+    백엔드(재민)가 소유하는 파트 간 인터페이스 문서이며, AI 서버는 S3 key로
+    원본 영상을 받아(다운로드) 오버레이 영상을 같은 버킷에 업로드한다.
+
+    자격증명(credentials)은 boto3 기본 자격증명 체인으로 해결한다 — 운영
+    EC2의 IAM instance role 권장. 본 설정에 access key를 두지 않는다.
+    """
+
+    bucket: str = Field(
+        default="",
+        description=(
+            "원본·오버레이 영상 S3 버킷 이름. 운영 환경에서 env "
+            "CHOBO_S3__BUCKET로 주입 필수 — 빈 값이면 POST /analyze/overlay가 "
+            "500을 반환한다 (잘못된 버킷명 하드코딩 회피)."
+        ),
+    )
+    region: str = Field(
+        default="ap-northeast-2",
+        description=(
+            "S3 버킷 리전. ⚠️ heuristic default (서울) — 실제 버킷 리전에 "
+            "맞춰 env CHOBO_S3__REGION으로 확정 필요."
+        ),
+    )
+    endpoint_url: Optional[str] = Field(
+        default=None,
+        description=(
+            "S3 호환 엔드포인트 URL override (MinIO 등 로컬 테스트용). "
+            "None이면 AWS 기본 엔드포인트. env CHOBO_S3__ENDPOINT_URL."
+        ),
+    )
+
+
+class OverlayConfig(BaseModel):
+    """오버레이 합성 파이프라인 운영 설정 (영상 오버레이 설계 §2).
+
+    POST /analyze/overlay 요청 바디는 S3 key 하나뿐이라 분석측·진행방향
+    정보가 없다. v1 PoC는 analysis_side='left' 고정 (작업자 합의 2026-05-22,
+    Phase 9 자동 결정 anchor).
+    """
+
+    analysis_side: Literal["left", "right"] = Field(
+        default="left",
+        description=(
+            "오버레이 파이프라인 분석측. 요청 바디에 분석측 정보가 없어 v1은 "
+            "'left' 고정 (작업자 합의 2026-05-22)."
+        ),
+    )
+    output_key_prefix: str = Field(
+        default="overlay/",
+        description=(
+            "오버레이 결과 영상 S3 key prefix. 원본 key(=원본 파일명, prefix "
+            "없음)를 덮어쓰지 않도록 분리한다 (영상 오버레이 설계 §6.3)."
+        ),
+    )
+
+
+# ============================================================
 # AppConfig — 메인 통합 클래스
 # ============================================================
 
@@ -849,6 +914,10 @@ class AppConfig(BaseSettings):
     feedback_frequency: FeedbackFrequencyConfig = Field(
         default_factory=FeedbackFrequencyConfig
     )
+
+    # ── 영상 오버레이 (server/overlay/) ──────────────────
+    s3: S3Config = Field(default_factory=S3Config)
+    overlay: OverlayConfig = Field(default_factory=OverlayConfig)
 
     # ── 2-3-7 영역 — 해당 docs 확정 후 추가 ──────────────
 

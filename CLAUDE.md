@@ -62,8 +62,9 @@ ChoboRunner-AI-server/
 ├── README.md                       (프로젝트 소개)
 ├── CLAUDE.md                       (본 파일 - 팀 공유)
 ├── pyproject.toml                  (Step 2에서 작성)
-├── Dockerfile                      (멀티 스테이지 빌드 — docs/docker-container)
-├── .dockerignore                   (빌드 컨텍스트 제외)
+├── Dockerfile                      (WS 추론 서버 — 멀티 스테이지 빌드, docs/docker-container)
+├── Dockerfile.overlay              (오버레이 분석 API — 별도 이미지, server.overlay.main)
+├── .dockerignore                   (빌드 컨텍스트 제외 — 두 Dockerfile 공용)
 │
 ├── docs/                           (Step 6에서 채움)
 │   ├── 0-index.md                  설계문서 통합 인덱스
@@ -90,12 +91,22 @@ ChoboRunner-AI-server/
 │
 ├── server/                         FastAPI 얇은 레이어
 │   ├── __init__.py
-│   ├── main.py
+│   ├── main.py                     WS 추론 앱 (server.main:app)
+│   ├── session.py                  WebSocket 세션 관리
 │   ├── routes/
 │   │   ├── __init__.py
 │   │   ├── analyze.py              POST /analyze (batch, 우선)
+│   │   ├── health.py               GET /healthz (운영 liveness)
 │   │   └── stream.py               WebSocket (재민과 인터페이스 협의 후)
-│   └── schemas.py                  요청·응답 Pydantic
+│   ├── schemas.py                  요청·응답 Pydantic
+│   └── overlay/                    오버레이 분석 API — 별도 배포 모듈 (영상 오버레이 설계, 백엔드 소유)
+│       ├── __init__.py
+│       ├── main.py                 오버레이 앱 (server.overlay.main:app) — 별도 EC2, 동일 8000 포트
+│       ├── routes.py               POST /analyze/overlay
+│       ├── service.py              S3 다운로드 → Pipeline → 합성 → H.264 재인코딩 → S3 업로드
+│       ├── s3_client.py            boto3 S3 download/upload 래퍼
+│       ├── transcode.py            오버레이 결과 H.264+faststart 재인코딩 (ffmpeg, 스트리밍 호환)
+│       └── schemas.py              OverlayRequest / OverlayResponse
 │
 ├── tests/
 │   ├── __init__.py
@@ -320,3 +331,6 @@ demo2는 0건 → 본 레포는 **모든 PR에 테스트 동반**.
 - 2026-05-12 v4: §6에 commit 메시지 컨벤션 추가.
 - 2026-05-12 v5: §5-2 Knee Flexion schema를 docs/2-3-4 v2.1 (3분류) 정합으로 업데이트. §6 모듈화 가이드에 config.py 예외 추가.
 - 2026-05-18 v6: §1·§3·§4에 백엔드(재민)가 작성·소유하는 파트 간 문서 2종 반영 — `docs/2-4-2.md` (AI↔Backend WebSocket 연동 설계), `docs/docker-container.md` (AI 서버 Docker 컨테이너 설계). §11 의존성을 `opencv-python` → `opencv-python-headless>=4.8.0,<4.12`로 갱신 (헤드리스 서버, numpy<2 호환 유지).
+- 2026-05-22 v7: §3 구조에 `server/overlay/` 반영 — 오버레이 분석 API(`POST /analyze/overlay`)는 WS 추론 서버와 분리된 독립 FastAPI 앱으로, 별도 EC2에서 동일 8000 포트로 배포된다. server/ 블록의 실제 상태(`session.py`, `routes/health.py`)도 함께 정정.
+- 2026-05-22 v8: `server/overlay/transcode.py` 추가 — `write_overlay_video`의 mp4v(MPEG-4 Part 2) 출력은 브라우저·Android가 스트리밍 재생을 못 해, S3 업로드 전 ffmpeg(`imageio-ffmpeg`)로 H.264+faststart 재인코딩한다. overlay.py D6 'mp4v codec' 결정은 핵심 모듈 중간물로 유지하고, 스트리밍 호환 변환은 server/overlay 배포 레이어 책임으로 분리.
+- 2026-05-22 v9: `Dockerfile.overlay` 추가 — 오버레이 분석 API를 WS 추론 서버와 분리된 별도 컨테이너 이미지로 배포한다. 빌드 단계는 루트 `Dockerfile`과 동일하고 CMD 진입점만 `server.overlay.main:app`. ffmpeg는 `imageio-ffmpeg`가 static 빌드로 번들하므로 apt 설치 불필요. §3에 `Dockerfile.overlay` 반영.
