@@ -25,11 +25,14 @@ class TranscodeError(RuntimeError):
     """H.264 재인코딩 실패 — 호출자가 처리 실패(500)로 매핑한다."""
 
 
-def transcode_to_h264(src: Path, dst: Path) -> None:
+def transcode_to_h264(src: Path, dst: Path, timeout_sec: float) -> None:
     """``src`` 영상을 H.264 + faststart mp4로 재인코딩해 ``dst``에 쓴다.
 
     ffmpeg 옵션:
 
+    - ``-hide_banner -loglevel error -nostats``: 진단 노이즈 억제. 기본
+      ffmpeg는 progress stats를 stderr에 계속 찍어, 실패 시 잡아둔 stderr
+      말미가 stats로 가려 정작 에러가 안 보인다 — error 레벨만 남긴다.
     - ``-c:v libx264``: 브라우저·Android 호환 H.264 비디오 코덱.
     - ``-preset veryfast``: 인코더 lookahead/ref 프레임 버퍼를 축소해 메모리·
       인코딩 시간을 함께 절감한다 (t3.micro 1GB·2vCPU에서 FHD 재인코딩 시
@@ -44,13 +47,21 @@ def transcode_to_h264(src: Path, dst: Path) -> None:
     Args:
         src: 입력 영상 (overlay.py가 출력한 mp4v).
         dst: 출력 경로 (H.264 mp4). 기존 파일은 덮어쓴다.
+        timeout_sec: ffmpeg 최대 허용 실행 시간(초). 초과 시 프로세스를
+            kill하고 ``TranscodeError``를 던진다 (``OverlayConfig``
+            ``transcode_timeout_sec``).
 
     Raises:
-        TranscodeError: ffmpeg 실행 실패 또는 비정상 종료(출력 미생성 포함).
+        TranscodeError: ffmpeg 실행 실패·시간 초과·비정상 종료(출력 미생성 포함).
     """
     ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
     cmd = [
         ffmpeg_exe,
+        # 진단 노이즈 억제 — progress stats가 stderr 말미를 가리지 않게 한다.
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-nostats",
         "-y",  # dst 덮어쓰기
         "-i",
         str(src),
@@ -72,7 +83,18 @@ def transcode_to_h264(src: Path, dst: Path) -> None:
         str(dst),
     ]
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        proc = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=timeout_sec,
+        )
+    except subprocess.TimeoutExpired as exc:
+        # subprocess.run이 ffmpeg를 kill한 뒤 예외를 던진다 — 무한 대기 방지.
+        raise TranscodeError(
+            f"ffmpeg 재인코딩 시간 초과 ({exc.timeout:.0f}s)"
+        ) from exc
     except OSError as exc:
         raise TranscodeError(f"ffmpeg 실행 실패: {exc}") from exc
 

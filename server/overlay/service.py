@@ -130,7 +130,9 @@ def process_overlay(
         #      HTML5 video·Android 네이티브 플레이어가 스트리밍 재생을
         #      지원하지 않는다 — 업로드 전 반드시 재인코딩한다.
         try:
-            transcode_to_h264(raw_path, out_path)
+            transcode_to_h264(
+                raw_path, out_path, cfg.overlay.transcode_timeout_sec
+            )
         except TranscodeError as exc:
             raise OverlayProcessingError(
                 f"H.264 재인코딩 실패 (key={key}): {exc}"

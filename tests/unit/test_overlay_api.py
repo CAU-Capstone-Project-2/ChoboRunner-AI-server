@@ -132,9 +132,10 @@ def patched_pipeline(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
         raw.write_bytes(b"fake-overlay-mp4v")
         written.append(raw)
 
-    def _fake_transcode(src: Path, dst: Path) -> None:
+    def _fake_transcode(src: Path, dst: Path, timeout_sec: float) -> None:
         # 재인코딩 입력(mp4v 중간물)이 존재해야 한다.
         assert src.exists()
+        assert timeout_sec > 0
         dst.write_bytes(b"fake-overlay-h264")
 
     monkeypatch.setattr(overlay_service, "Pipeline", _FakePipeline)
@@ -249,7 +250,7 @@ def test_transcode_produces_h264_mp4(tmp_path: Path) -> None:
     writer.release()
 
     dst = tmp_path / "out.mp4"
-    transcode_to_h264(src, dst)
+    transcode_to_h264(src, dst, timeout_sec=60.0)
     assert dst.exists()
     assert dst.stat().st_size > 0
 
@@ -261,4 +262,25 @@ def test_transcode_rejects_invalid_input(tmp_path: Path) -> None:
     bogus = tmp_path / "bogus.mp4"
     bogus.write_bytes(b"not a video file")
     with pytest.raises(TranscodeError):
-        transcode_to_h264(bogus, tmp_path / "out.mp4")
+        transcode_to_h264(bogus, tmp_path / "out.mp4", timeout_sec=60.0)
+
+
+def test_transcode_times_out(tmp_path: Path) -> None:
+    """timeout_sec 초과 시 ffmpeg를 kill하고 TranscodeError — 무한 대기 방지."""
+    import cv2
+    import numpy as np
+
+    from server.overlay.transcode import TranscodeError, transcode_to_h264
+
+    src = tmp_path / "src.mp4"
+    writer = cv2.VideoWriter(
+        str(src), cv2.VideoWriter_fourcc(*"mp4v"), 30.0, (64, 48)
+    )
+    assert writer.isOpened()
+    for _ in range(10):
+        writer.write(np.zeros((48, 64, 3), dtype=np.uint8))
+    writer.release()
+
+    # 1ms — ffmpeg 프로세스 기동조차 끝나기 전이라 TimeoutExpired 확정.
+    with pytest.raises(TranscodeError, match="시간 초과"):
+        transcode_to_h264(src, tmp_path / "out.mp4", timeout_sec=0.001)

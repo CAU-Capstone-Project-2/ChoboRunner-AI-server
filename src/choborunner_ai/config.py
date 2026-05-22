@@ -853,6 +853,16 @@ class OverlayConfig(BaseModel):
             "없음)를 덮어쓰지 않도록 분리한다 (영상 오버레이 설계 §6.3)."
         ),
     )
+    transcode_timeout_sec: float = Field(
+        default=60.0,
+        gt=0.0,
+        description=(
+            "H.264 재인코딩(ffmpeg) 최대 허용 시간(초). 초과 시 ffmpeg를 "
+            "kill하고 처리 실패(500)로 매핑한다 — 깨진 입력·stall로 요청이 "
+            "무한 대기하는 것을 막는다. ⚠️ heuristic — 분석 영상(veryfast "
+            "재인코딩) 기준 60s, 파일럿 실측 후 재교정."
+        ),
+    )
 
 
 # ============================================================
