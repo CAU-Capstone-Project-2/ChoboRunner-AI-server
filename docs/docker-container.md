@@ -421,6 +421,8 @@ docker run -d \
 | `CHOBO_S3__REGION` | S3 리전 | 기본 `ap-northeast-2` (⚠️ 실제 버킷 리전 확인) |
 | `CHOBO_S3__ENDPOINT_URL` | S3 호환 엔드포인트 override | 기본 없음(AWS). MinIO 등 테스트용 |
 | `CHOBO_OVERLAY__ANALYSIS_SIDE` | 분석측 | 기본 `left` (v1 고정) |
+| `CHOBO_OVERLAY__OUTPUT_KEY_PREFIX` | 오버레이 결과 S3 key prefix | 기본 `overlay/` (원본 key 덮어쓰기 방지) |
+| `CHOBO_OVERLAY__TRANSCODE_TIMEOUT_SEC` | H.264 재인코딩 최대 시간(초) | 기본 `60.0`. 초과 시 ffmpeg kill → 500. ⚠️ heuristic, 파일럿 실측 후 재교정 |
 
 > **AWS 자격증명**은 `CHOBO_` 설정이 아니라 boto3 기본 자격증명 체인으로 해결한다 — 컨테이너 실행 환경의 IAM role(ECS task role / EC2 instance role) 권장. role을 못 쓰면 `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`를 컨테이너 환경변수로 주입한다. `.env` 파일의 `AWS_*`는 boto3가 읽지 않는다.
 
