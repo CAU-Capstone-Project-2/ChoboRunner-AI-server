@@ -378,6 +378,17 @@ class Pipeline:
         # §0과 동일 식). 영상 경계/손상 시 30fps fallback.
         fps_safe = video_meta.fps if video_meta.fps > 1e-6 else 30.0
 
+        # cfg.ic.fps 자동 동기화 — IC 검출 velocity 계산이 cfg.ic.fps 기반이므로
+        # 영상 실측 fps와 mismatch 시 IC 정확도 저하 (24fps 영상에서 +17%p 개선,
+        # phase6 baseline_compare_v2 평가).
+        fps_int = int(round(fps_safe))
+        if self._cfg.ic.fps != fps_int:
+            logger.info(
+                "cfg.ic.fps %d -> %d (video fps mismatch sync)",
+                self._cfg.ic.fps, fps_int,
+            )
+            self._cfg.ic = self._cfg.ic.model_copy(update={"fps": fps_int})
+
         # ── 2. §5-1/§5-2/§5-3/§5-4 누적 평가 → reason_code_entries ──
         reason_code_entries: list[ReasonCodeEntry] = []
         reason_code_entries.extend(
