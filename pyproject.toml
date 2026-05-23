@@ -18,6 +18,8 @@ dependencies = [
     "fastapi>=0.110.0",
     "uvicorn[standard]>=0.27.0",
     "python-multipart>=0.0.9",
+    "boto3>=1.34",  # S3 영상 입출력 (영상 오버레이 설계 §4.2 — server/overlay/)
+    "imageio-ffmpeg>=0.4.9",  # 오버레이 결과 H.264 재인코딩용 static ffmpeg 바이너리
 ]
 
 [project.optional-dependencies]
