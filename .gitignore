@@ -87,26 +87,15 @@ legacy/
 tmp/
 
 # ============================================================
-# 진단 자산 (Phase 6 root cause analysis, 2026-05-23)
+# scripts/ 전체 미공유 정책 (2026-05-25 catch)
+# scripts/ 하위 (sanity / 진단 / 보고서 / 실험 자산) 일체 git 영역 X.
+# 작업 결과물은 Notion / Drive 영역 공유 정합.
+# 본 통합 패턴이 기존 세부 패턴(phase6_* / phase7_ic_visual_dump/ /
+# stage_j_verification*/*.mp4 / baseline_*.png 등) 모두 catch.
 # ============================================================
-scripts/phase6_*
-scripts/baseline_*.png
+scripts/
 
 # ============================================================
-# 시각 검증 자산 (Stage E IC + heel/toe PNG, 2026-05-25)
-# 재생성 가능 — scripts/phase7_ic_heel_toe_visual_dump.py로 batch 추출
-# ============================================================
-scripts/phase7_ic_visual_dump/
-
-# ============================================================
-# 실 서비스 검증 overlay video (Stage J, 2026-05-25)
-# 재생성 가능 — scripts/sanity/stage_j_service_verification.py로 batch 추출
-# JSON + markdown만 commit, mp4는 working tree reference
-# ============================================================
-scripts/stage_j_verification/*.mp4
-scripts/stage_j_verification_v1_lite/*.mp4
-
-# ============================================================
-# 모델 파일 (assets/models/fetch_pose_model.py로 별도 fetch)
+# 모델 파일 (scripts/fetch_pose_model.py로 별도 fetch — script 자체도 미공유)
 # ============================================================
 assets/models/*.task
