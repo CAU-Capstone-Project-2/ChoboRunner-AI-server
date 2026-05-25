@@ -99,6 +99,14 @@ scripts/baseline_*.png
 scripts/phase7_ic_visual_dump/
 
 # ============================================================
+# 실 서비스 검증 overlay video (Stage J, 2026-05-25)
+# 재생성 가능 — scripts/sanity/stage_j_service_verification.py로 batch 추출
+# JSON + markdown만 commit, mp4는 working tree reference
+# ============================================================
+scripts/stage_j_verification/*.mp4
+scripts/stage_j_verification_v1_lite/*.mp4
+
+# ============================================================
 # 모델 파일 (assets/models/fetch_pose_model.py로 별도 fetch)
 # ============================================================
 assets/models/*.task

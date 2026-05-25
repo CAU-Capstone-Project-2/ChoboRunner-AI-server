@@ -1,0 +1,138 @@
+{
+  "stem": "trunk_forward_excess_01",
+  "video_info": {
+    "stem": "trunk_forward_excess_01",
+    "path": "data/recalibration_v1/trunk/trunk_forward_excess_01.MOV",
+    "camera": "left",
+    "analysis_side": "left",
+    "direction": "right_to_left",
+    "label": "forward_excess",
+    "portrait": false
+  },
+  "video_meta": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 29.985401459854014,
+    "frame_count": 1027,
+    "rotation_degrees": 180
+  },
+  "synced_fps": 30,
+  "elapsed_sec": 57.6375827999982,
+  "final": {
+    "type": "analysis_result",
+    "status": "failed",
+    "video_meta": {
+      "duration_sec": 34.249348927875246,
+      "fps_actual": 29.985971475333177,
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "total_frames": 1027
+    },
+    "analysis_side": null,
+    "metrics": null,
+    "metric_details": null,
+    "quality_summary": null,
+    "primary_reason_code": "target_switch_detected",
+    "reason_codes": [
+      "target_switch_detected",
+      "unstable_foot_angle",
+      "unstable_knee_angle",
+      "unstable_trunk_angle"
+    ],
+    "message": "분석 대상자가 다른 사람과 겹쳐 자세 추정이 불안정합니다. 다시 촬영해주세요.",
+    "feedback_messages": null
+  },
+  "ic_count": 51,
+  "ic_frames": [
+    35,
+    52,
+    81,
+    100,
+    116,
+    138,
+    156,
+    181,
+    200,
+    225,
+    253,
+    268,
+    282,
+    307,
+    322,
+    343,
+    365,
+    387,
+    411,
+    434,
+    455,
+    482,
+    500,
+    523,
+    539,
+    559,
+    575,
+    593,
+    613,
+    637,
+    660,
+    680,
+    697,
+    712,
+    730,
+    752,
+    767,
+    780,
+    799,
+    820,
+    833,
+    848,
+    873,
+    897,
+    913,
+    929,
+    944,
+    963,
+    988,
+    1005,
+    1022
+  ],
+  "auto_detected": {
+    "direction": {
+      "direction": "right_to_left",
+      "mean_dx": -0.00020322790249636808,
+      "n": 1012
+    },
+    "analysis_side": {
+      "analysis_side": "left",
+      "left_vis_mean": 0.9273201870882936,
+      "right_vis_mean": 0.871740173327593,
+      "diff": 0.05558001376070054
+    },
+    "classification": {
+      "trunk": null,
+      "kf": null,
+      "fsp": null
+    }
+  },
+  "cross_check": {
+    "direction_match": true,
+    "analysis_side_match": true,
+    "classification_match": false,
+    "ic_count_reasonable": true,
+    "expected_ic": 48.635,
+    "actual_ic": 51,
+    "duration_sec": 34.25,
+    "mismatches": [
+      "classification (trunk): label=above_typical vs auto=None"
+    ]
+  },
+  "fitness": "CONDITIONAL",
+  "overlay": {
+    "created": true,
+    "frames_written": 1027,
+    "size_mb": 86.26708126068115,
+    "path": "scripts\\stage_j_verification\\trunk_forward_excess_01_overlay.mp4"
+  }
+}

@@ -1,0 +1,168 @@
+{
+  "stem": "fsp_midfoot_01_trim",
+  "video_info": {
+    "stem": "fsp_midfoot_01_trim",
+    "path": "data/recalibration_v1/fsp/fsp_midfoot_01_trim.mp4",
+    "camera": "?",
+    "analysis_side": "left",
+    "direction": "left_to_right",
+    "label": "midfoot",
+    "portrait": true
+  },
+  "video_meta": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30.0,
+    "frame_count": 430,
+    "rotation_degrees": 0
+  },
+  "synced_fps": 30,
+  "elapsed_sec": 9.76539369999955,
+  "final": {
+    "type": "analysis_result",
+    "status": "low_confidence",
+    "video_meta": {
+      "duration_sec": 9.033333333333333,
+      "fps_actual": 30.0,
+      "resolution": {
+        "width": 1080,
+        "height": 1920
+      },
+      "total_frames": 271
+    },
+    "analysis_side": "left",
+    "metrics": {
+      "foot_strike_pattern": "FFS",
+      "foot_strike_angle_deg": -10.52614923009818,
+      "initial_knee_flexion_deg": 58.87618029328209,
+      "trunk_lean_deg": 2.042770528808268
+    },
+    "metric_details": {
+      "foot_strike_angle_deg": {
+        "median": -10.52614923009818,
+        "iqr": [
+          -19.702400286438145,
+          -7.166503415718251
+        ],
+        "n_strides": 12
+      },
+      "initial_knee_flexion_deg": {
+        "median": 58.87618029328209,
+        "iqr": [
+          49.17064933416148,
+          62.107284153896714
+        ],
+        "n_strides": 12
+      },
+      "trunk_lean_deg": {
+        "median": 2.042770528808268,
+        "iqr": [
+          1.4587850938337323,
+          6.345472606700352
+        ],
+        "n_strides": 12
+      }
+    },
+    "quality_summary": {
+      "valid_frame_ratio": 1.0,
+      "ic_candidate_count": 12,
+      "valid_stride_count": 12,
+      "landmark_visibility_avg": 0.9435542552270285,
+      "target_tracking_stability": "stable"
+    },
+    "primary_reason_code": "unstable_foot_angle",
+    "reason_codes": [
+      "unstable_foot_angle",
+      "unstable_knee_angle",
+      "unstable_trunk_angle"
+    ],
+    "message": "발 착지 자세가 매번 달라 안정적인 측정이 어려웠습니다.",
+    "feedback_messages": [
+      {
+        "category": "system_info",
+        "metric": null,
+        "tts_text": "발 착지 자세가 매번 달라 안정적인 측정이 어려웠습니다.",
+        "display_text": "발 착지 자세가 매번 달라 안정적인 측정이 어려웠습니다.",
+        "priority": 1,
+        "tts_enabled": true,
+        "confidence_prefix": false
+      },
+      {
+        "category": "system_info",
+        "metric": null,
+        "tts_text": "자세를 일정하게 유지해주세요.",
+        "display_text": "측정 분산이 큰 편입니다. 자세를 일정하게 유지해주세요.",
+        "priority": 1,
+        "tts_enabled": false,
+        "confidence_prefix": false
+      },
+      {
+        "category": "posture_warning",
+        "metric": "knee_flexion",
+        "tts_text": "무릎이 많이 굽혀지고 있어요.",
+        "display_text": "착지 시 무릎 굴곡이 일반 범위보다 큽니다. 충격 흡수에는 유리할 수 있지만 에너지 효율이 낮아질 수 있습니다.",
+        "priority": 2,
+        "tts_enabled": false,
+        "confidence_prefix": true
+      }
+    ]
+  },
+  "ic_count": 12,
+  "ic_frames": [
+    7,
+    28,
+    49,
+    73,
+    94,
+    120,
+    139,
+    160,
+    181,
+    203,
+    222,
+    245
+  ],
+  "auto_detected": {
+    "direction": {
+      "direction": "right_to_left",
+      "mean_dx": -0.00016075229203259503,
+      "n": 271
+    },
+    "analysis_side": {
+      "analysis_side": "right",
+      "left_vis_mean": 0.9029634079370111,
+      "right_vis_mean": 0.9618632827737674,
+      "diff": -0.058899874836756294
+    },
+    "classification": {
+      "trunk": "near_vertical",
+      "kf": "above_typical",
+      "fsp": "ffs",
+      "trunk_deg": 2.042770528808268,
+      "kf_deg": 58.87618029328209,
+      "fsp_pattern": "FFS"
+    }
+  },
+  "cross_check": {
+    "direction_match": false,
+    "analysis_side_match": false,
+    "classification_match": false,
+    "ic_count_reasonable": false,
+    "expected_ic": 20.35333333333333,
+    "actual_ic": 12,
+    "duration_sec": 14.333333333333334,
+    "mismatches": [
+      "direction: user=left_to_right vs auto=right_to_left",
+      "analysis_side: user=left vs auto=right",
+      "classification (fsp): label=mfs vs auto=ffs",
+      "ic_count: actual=12 vs expected=20.4 ±30%"
+    ]
+  },
+  "fitness": "CONDITIONAL",
+  "overlay": {
+    "created": true,
+    "frames_written": 271,
+    "size_mb": 14.143434524536133,
+    "path": "scripts\\stage_j_verification\\fsp_midfoot_01_trim_overlay.mp4"
+  }
+}

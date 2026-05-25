@@ -1,0 +1,198 @@
+{
+  "stem": "baseline_long_01_steady",
+  "video_info": {
+    "stem": "baseline_long_01_steady",
+    "path": "data/recalibration_v1/baseline/baseline_long_01_steady.mp4",
+    "camera": "left",
+    "analysis_side": "left",
+    "direction": "right_to_left",
+    "label": "normal",
+    "portrait": false
+  },
+  "video_meta": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 29.97002997002997,
+    "frame_count": 553,
+    "rotation_degrees": 0
+  },
+  "synced_fps": 30,
+  "elapsed_sec": 61.99387950000164,
+  "final": {
+    "type": "analysis_result",
+    "status": "low_confidence",
+    "video_meta": {
+      "duration_sec": 17.050366666666665,
+      "fps_actual": 29.97002997002997,
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "total_frames": 511
+    },
+    "analysis_side": "left",
+    "metrics": {
+      "foot_strike_pattern": "FFS",
+      "foot_strike_angle_deg": -84.12943651571715,
+      "initial_knee_flexion_deg": 55.49190606501011,
+      "trunk_lean_deg": 1.8107944456567555
+    },
+    "metric_details": {
+      "foot_strike_angle_deg": {
+        "median": -84.12943651571715,
+        "iqr": [
+          -86.98413725685339,
+          -76.78508387601796
+        ],
+        "n_strides": 26
+      },
+      "initial_knee_flexion_deg": {
+        "median": 55.49190606501011,
+        "iqr": [
+          46.003982657232584,
+          60.63678671561957
+        ],
+        "n_strides": 26
+      },
+      "trunk_lean_deg": {
+        "median": 1.8107944456567555,
+        "iqr": [
+          1.2465037479814103,
+          2.314124096103788
+        ],
+        "n_strides": 26
+      }
+    },
+    "quality_summary": {
+      "valid_frame_ratio": 0.9921722113502935,
+      "ic_candidate_count": 26,
+      "valid_stride_count": 26,
+      "landmark_visibility_avg": 0.9576816113223612,
+      "target_tracking_stability": "stable"
+    },
+    "primary_reason_code": "unstable_foot_angle",
+    "reason_codes": [
+      "unstable_foot_angle",
+      "unstable_knee_angle"
+    ],
+    "message": "발 착지 자세가 매번 달라 안정적인 측정이 어려웠습니다.",
+    "feedback_messages": [
+      {
+        "category": "system_info",
+        "metric": null,
+        "tts_text": "발 착지 자세가 매번 달라 안정적인 측정이 어려웠습니다.",
+        "display_text": "발 착지 자세가 매번 달라 안정적인 측정이 어려웠습니다.",
+        "priority": 1,
+        "tts_enabled": true,
+        "confidence_prefix": false
+      },
+      {
+        "category": "system_info",
+        "metric": null,
+        "tts_text": "자세를 일정하게 유지해주세요.",
+        "display_text": "측정 분산이 큰 편입니다. 자세를 일정하게 유지해주세요.",
+        "priority": 1,
+        "tts_enabled": false,
+        "confidence_prefix": false
+      },
+      {
+        "category": "posture_warning",
+        "metric": "knee_flexion",
+        "tts_text": "무릎이 많이 굽혀지고 있어요.",
+        "display_text": "착지 시 무릎 굴곡이 일반 범위보다 큽니다. 충격 흡수에는 유리할 수 있지만 에너지 효율이 낮아질 수 있습니다.",
+        "priority": 2,
+        "tts_enabled": false,
+        "confidence_prefix": true
+      }
+    ]
+  },
+  "ic_count": 26,
+  "ic_frames": [
+    7,
+    23,
+    43,
+    65,
+    84,
+    104,
+    124,
+    141,
+    163,
+    182,
+    202,
+    221,
+    242,
+    261,
+    281,
+    301,
+    318,
+    340,
+    360,
+    380,
+    399,
+    419,
+    439,
+    459,
+    478,
+    498
+  ],
+  "auto_detected": {
+    "direction": {
+      "direction": "left_to_right",
+      "method": "ensemble_disagree_hip_priority",
+      "hip_slope": 3.827975048608012e-06,
+      "ic_progression_sign": -1,
+      "ic_count": 26
+    },
+    "analysis_side": {
+      "analysis_side": "left",
+      "left_vis_mean": 0.9844459604699701,
+      "right_vis_mean": 0.9141075993548249,
+      "diff": 0.07033836111514524
+    },
+    "classification": {
+      "trunk": "near_vertical",
+      "kf": "above_typical",
+      "fsp": "FFS",
+      "trunk_deg": 1.8107944456567555,
+      "kf_deg": 55.49190606501011,
+      "fsp_pattern": "FFS"
+    }
+  },
+  "cross_check": {
+    "direction_match": false,
+    "analysis_side_match": true,
+    "classification_match": false,
+    "classification_details": {
+      "trunk": {
+        "expected": "near_vertical",
+        "actual": "near_vertical",
+        "match": true
+      },
+      "kf": {
+        "expected": "typical",
+        "actual": "above_typical",
+        "match": false
+      },
+      "fsp": {
+        "expected": null,
+        "actual": "FFS",
+        "match": null
+      }
+    },
+    "ic_count_reasonable": true,
+    "expected_ic": 26.201508666666665,
+    "actual_ic": 26,
+    "duration_sec": 18.451766666666668,
+    "mismatches": [
+      "direction: user=right_to_left vs auto=left_to_right",
+      "classification (kf): label=typical vs auto=above_typical"
+    ]
+  },
+  "fitness": "CONDITIONAL",
+  "overlay": {
+    "created": true,
+    "frames_written": 511,
+    "size_mb": 21.415894508361816,
+    "path": "scripts\\stage_j_verification\\baseline_long_01_steady_overlay.mp4"
+  }
+}

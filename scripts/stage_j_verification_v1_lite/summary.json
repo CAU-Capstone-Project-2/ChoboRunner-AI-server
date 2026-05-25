@@ -1,0 +1,224 @@
+{
+  "videos": [
+    {
+      "stem": "baseline_taeyoung_01",
+      "label": "normal",
+      "direction_user": "right_to_left",
+      "direction_auto": "left_to_right",
+      "side_user": "left",
+      "side_auto": "left",
+      "ic_count": 92,
+      "expected_ic": 89.78896666666665,
+      "fitness": "CONDITIONAL",
+      "mismatches": [
+        "direction: user=right_to_left vs auto=left_to_right"
+      ],
+      "overlay_mb": 156.68237018585205
+    },
+    {
+      "stem": "baseline_mom_01",
+      "label": "normal",
+      "direction_user": "right_to_left",
+      "direction_auto": "left_to_right",
+      "side_user": "left",
+      "side_auto": "left",
+      "ic_count": 57,
+      "expected_ic": 51.90336666666667,
+      "fitness": "CONDITIONAL",
+      "mismatches": [
+        "direction: user=right_to_left vs auto=left_to_right"
+      ],
+      "overlay_mb": 85.63587188720703
+    },
+    {
+      "stem": "baseline_dad_01",
+      "label": "normal",
+      "direction_user": "right_to_left",
+      "direction_auto": "left_to_right",
+      "side_user": "left",
+      "side_auto": "left",
+      "ic_count": 54,
+      "expected_ic": 50.38633333333333,
+      "fitness": "CONDITIONAL",
+      "mismatches": [
+        "direction: user=right_to_left vs auto=left_to_right"
+      ],
+      "overlay_mb": 87.72807216644287
+    },
+    {
+      "stem": "baseline_long_01_steady",
+      "label": "normal",
+      "direction_user": "right_to_left",
+      "direction_auto": "right_to_left",
+      "side_user": "left",
+      "side_auto": "left",
+      "ic_count": 26,
+      "expected_ic": 26.201508666666665,
+      "fitness": "PASS",
+      "mismatches": [],
+      "overlay_mb": 21.271411895751953
+    },
+    {
+      "stem": "fsp_forefoot_01",
+      "label": "forefoot",
+      "direction_user": "right_to_left",
+      "direction_auto": "right_to_left",
+      "side_user": "left",
+      "side_auto": "left",
+      "ic_count": 70,
+      "expected_ic": 66.63113333333332,
+      "fitness": "PASS",
+      "mismatches": [],
+      "overlay_mb": 117.24974632263184
+    },
+    {
+      "stem": "fsp_heel_01",
+      "label": "heel",
+      "direction_user": "right_to_left",
+      "direction_auto": "right_to_left",
+      "side_user": "left",
+      "side_auto": "left",
+      "ic_count": 54,
+      "expected_ic": 54.41203333333333,
+      "fitness": "CONDITIONAL",
+      "mismatches": [
+        "classification (fsp): label=rfs vs auto=None"
+      ],
+      "overlay_mb": 93.96351718902588
+    },
+    {
+      "stem": "fsp_midfoot_02",
+      "label": "midfoot",
+      "direction_user": "right_to_left",
+      "direction_auto": "right_to_left",
+      "side_user": "left",
+      "side_auto": "left",
+      "ic_count": 60,
+      "expected_ic": 56.63906666666666,
+      "fitness": "CONDITIONAL",
+      "mismatches": [
+        "classification (fsp): label=mfs vs auto=None"
+      ],
+      "overlay_mb": 97.69888687133789
+    },
+    {
+      "stem": "knee_overstride_02",
+      "label": "knee_overstride",
+      "direction_user": "right_to_left",
+      "direction_auto": "left_to_right",
+      "side_user": "left",
+      "side_auto": "left",
+      "ic_count": 57,
+      "expected_ic": 49.72366666666666,
+      "fitness": "CONDITIONAL",
+      "mismatches": [
+        "direction: user=right_to_left vs auto=left_to_right"
+      ],
+      "overlay_mb": 85.61814212799072
+    },
+    {
+      "stem": "trunk_forward_excess_01",
+      "label": "forward_excess",
+      "direction_user": "right_to_left",
+      "direction_auto": "right_to_left",
+      "side_user": "left",
+      "side_auto": "left",
+      "ic_count": 51,
+      "expected_ic": 48.635,
+      "fitness": "CONDITIONAL",
+      "mismatches": [
+        "classification (trunk): label=above_typical vs auto=None"
+      ],
+      "overlay_mb": 86.26708126068115
+    },
+    {
+      "stem": "trunk_upright_01",
+      "label": "upright",
+      "direction_user": "right_to_left",
+      "direction_auto": "right_to_left",
+      "side_user": "left",
+      "side_auto": "left",
+      "ic_count": 54,
+      "expected_ic": 51.99803333333333,
+      "fitness": "CONDITIONAL",
+      "mismatches": [
+        "classification (trunk): label=near_vertical vs auto=None"
+      ],
+      "overlay_mb": 88.65396976470947
+    },
+    {
+      "stem": "baseline_jaemin_01",
+      "label": "normal",
+      "direction_user": "left_to_right",
+      "direction_auto": "right_to_left",
+      "side_user": "left",
+      "side_auto": "right",
+      "ic_count": 42,
+      "expected_ic": 46.472182222222216,
+      "fitness": "CONDITIONAL",
+      "mismatches": [
+        "direction: user=left_to_right vs auto=right_to_left",
+        "analysis_side: user=left vs auto=right"
+      ],
+      "overlay_mb": 97.61965274810791
+    },
+    {
+      "stem": "fsp_midfoot_01_trim",
+      "label": "midfoot",
+      "direction_user": "left_to_right",
+      "direction_auto": "right_to_left",
+      "side_user": "left",
+      "side_auto": "right",
+      "ic_count": 12,
+      "expected_ic": 20.35333333333333,
+      "fitness": "CONDITIONAL",
+      "mismatches": [
+        "direction: user=left_to_right vs auto=right_to_left",
+        "analysis_side: user=left vs auto=right",
+        "classification (fsp): label=mfs vs auto=ffs",
+        "ic_count: actual=12 vs expected=20.4 ±30%"
+      ],
+      "overlay_mb": 14.143434524536133
+    },
+    {
+      "stem": "trunk_forward_01",
+      "label": "forward",
+      "direction_user": "left_to_right",
+      "direction_auto": "right_to_left",
+      "side_user": "left",
+      "side_auto": "right",
+      "ic_count": 30,
+      "expected_ic": 37.15879666666667,
+      "fitness": "CONDITIONAL",
+      "mismatches": [
+        "direction: user=left_to_right vs auto=right_to_left",
+        "analysis_side: user=left vs auto=right"
+      ],
+      "overlay_mb": 64.75889587402344
+    },
+    {
+      "stem": "trunk_forward_02",
+      "label": "forward",
+      "direction_user": "left_to_right",
+      "direction_auto": "right_to_left",
+      "side_user": "left",
+      "side_auto": "right",
+      "ic_count": 18,
+      "expected_ic": 21.111897333333335,
+      "fitness": "CONDITIONAL",
+      "mismatches": [
+        "direction: user=left_to_right vs auto=right_to_left",
+        "analysis_side: user=left vs auto=right"
+      ],
+      "overlay_mb": 39.19914245605469
+    }
+  ],
+  "total_count": 14,
+  "fitness_count": {
+    "PASS": 2,
+    "CONDITIONAL": 12,
+    "FAIL": 0,
+    "ERROR": 0
+  },
+  "elapsed_sec": 1638.9167763999976
+}

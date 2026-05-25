@@ -1,0 +1,140 @@
+{
+  "stem": "fsp_heel_01",
+  "video_info": {
+    "stem": "fsp_heel_01",
+    "path": "data/recalibration_v1/fsp/fsp_heel_01.MOV",
+    "camera": "left",
+    "analysis_side": "left",
+    "direction": "right_to_left",
+    "label": "heel",
+    "portrait": false
+  },
+  "video_meta": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 29.985646557348527,
+    "frame_count": 1149,
+    "rotation_degrees": 180
+  },
+  "synced_fps": 30,
+  "elapsed_sec": 84.81815959999949,
+  "final": {
+    "type": "analysis_result",
+    "status": "failed",
+    "video_meta": {
+      "duration_sec": 38.317348432055745,
+      "fps_actual": 29.986417302267267,
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "total_frames": 1149
+    },
+    "analysis_side": null,
+    "metrics": null,
+    "metric_details": null,
+    "quality_summary": null,
+    "primary_reason_code": "target_switch_detected",
+    "reason_codes": [
+      "target_switch_detected",
+      "unstable_foot_angle",
+      "unstable_knee_angle"
+    ],
+    "message": "분석 대상자가 다른 사람과 겹쳐 자세 추정이 불안정합니다. 다시 촬영해주세요.",
+    "feedback_messages": null
+  },
+  "ic_count": 54,
+  "ic_frames": [
+    37,
+    55,
+    78,
+    104,
+    123,
+    136,
+    153,
+    172,
+    186,
+    214,
+    238,
+    263,
+    292,
+    317,
+    336,
+    354,
+    369,
+    385,
+    406,
+    422,
+    438,
+    461,
+    483,
+    500,
+    519,
+    537,
+    556,
+    583,
+    604,
+    628,
+    653,
+    675,
+    698,
+    727,
+    747,
+    771,
+    793,
+    816,
+    840,
+    865,
+    882,
+    897,
+    912,
+    933,
+    950,
+    968,
+    985,
+    1004,
+    1030,
+    1055,
+    1075,
+    1097,
+    1120,
+    1144
+  ],
+  "auto_detected": {
+    "direction": {
+      "direction": "right_to_left",
+      "mean_dx": -0.00010395343874541806,
+      "n": 1137
+    },
+    "analysis_side": {
+      "analysis_side": "left",
+      "left_vis_mean": 0.9579589555529827,
+      "right_vis_mean": 0.9022640111368795,
+      "diff": 0.05569494441610323
+    },
+    "classification": {
+      "trunk": null,
+      "kf": null,
+      "fsp": null
+    }
+  },
+  "cross_check": {
+    "direction_match": true,
+    "analysis_side_match": true,
+    "classification_match": false,
+    "ic_count_reasonable": true,
+    "expected_ic": 54.41203333333333,
+    "actual_ic": 54,
+    "duration_sec": 38.318333333333335,
+    "mismatches": [
+      "classification (fsp): label=rfs vs auto=None"
+    ]
+  },
+  "fitness": "CONDITIONAL",
+  "overlay": {
+    "created": true,
+    "frames_written": 1149,
+    "size_mb": 93.96351718902588,
+    "path": "scripts\\stage_j_verification\\fsp_heel_01_overlay.mp4"
+  }
+}

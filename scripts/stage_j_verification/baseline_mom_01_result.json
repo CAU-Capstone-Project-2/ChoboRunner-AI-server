@@ -1,0 +1,153 @@
+{
+  "stem": "baseline_mom_01",
+  "video_info": {
+    "stem": "baseline_mom_01",
+    "path": "data/test_v1/baseline/mom_side/baseline_mom_01.MOV",
+    "camera": "left",
+    "analysis_side": "left",
+    "direction": "right_to_left",
+    "label": "normal",
+    "portrait": false
+  },
+  "video_meta": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 29.98495280652957,
+    "frame_count": 1096,
+    "rotation_degrees": 180
+  },
+  "synced_fps": 30,
+  "elapsed_sec": 170.37045639999997,
+  "final": {
+    "type": "analysis_result",
+    "status": "failed",
+    "video_meta": {
+      "duration_sec": 36.551349771689495,
+      "fps_actual": 29.98521277178378,
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "total_frames": 1096
+    },
+    "analysis_side": null,
+    "metrics": null,
+    "metric_details": null,
+    "quality_summary": null,
+    "primary_reason_code": "target_switch_detected",
+    "reason_codes": [
+      "target_switch_detected",
+      "unstable_foot_angle"
+    ],
+    "message": "분석 대상자가 다른 사람과 겹쳐 자세 추정이 불안정합니다. 다시 촬영해주세요.",
+    "feedback_messages": null
+  },
+  "ic_count": 48,
+  "ic_frames": [
+    9,
+    34,
+    51,
+    70,
+    97,
+    116,
+    145,
+    179,
+    192,
+    218,
+    232,
+    253,
+    267,
+    302,
+    328,
+    342,
+    366,
+    391,
+    414,
+    436,
+    459,
+    483,
+    504,
+    527,
+    550,
+    577,
+    597,
+    619,
+    642,
+    666,
+    688,
+    712,
+    735,
+    756,
+    780,
+    813,
+    837,
+    857,
+    871,
+    892,
+    914,
+    937,
+    969,
+    986,
+    1005,
+    1037,
+    1061,
+    1082
+  ],
+  "auto_detected": {
+    "direction": {
+      "direction": "right_to_left",
+      "method": "ensemble_disagree_hip_priority",
+      "hip_slope": -1.3620386332771118e-05,
+      "ic_progression_sign": 1,
+      "ic_count": 48
+    },
+    "analysis_side": {
+      "analysis_side": "left",
+      "left_vis_mean": 0.9385907229091695,
+      "right_vis_mean": 0.8169423245060355,
+      "diff": 0.1216483984031339
+    },
+    "classification": {
+      "trunk": null,
+      "kf": null,
+      "fsp": null
+    }
+  },
+  "cross_check": {
+    "direction_match": true,
+    "analysis_side_match": true,
+    "classification_match": false,
+    "classification_details": {
+      "trunk": {
+        "expected": "near_vertical",
+        "actual": null,
+        "match": false
+      },
+      "kf": {
+        "expected": "typical",
+        "actual": null,
+        "match": false
+      },
+      "fsp": {
+        "expected": null,
+        "actual": null,
+        "match": null
+      }
+    },
+    "ic_count_reasonable": true,
+    "expected_ic": 51.90336666666667,
+    "actual_ic": 48,
+    "duration_sec": 36.55166666666667,
+    "mismatches": [
+      "classification (trunk): label=near_vertical vs auto=None",
+      "classification (kf): label=typical vs auto=None"
+    ]
+  },
+  "fitness": "CONDITIONAL",
+  "overlay": {
+    "created": true,
+    "frames_written": 1096,
+    "size_mb": 85.36649513244629,
+    "path": "scripts\\stage_j_verification\\baseline_mom_01_overlay.mp4"
+  }
+}
