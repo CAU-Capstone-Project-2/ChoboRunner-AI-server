@@ -419,7 +419,7 @@ class Pipeline:
         ic_indices = [r.frame_index for r in ic_results]
 
         trunk_lean_results: list[TrunkLeanResult] = trunk_lean.compute_at_ic(
-            landmarks_series, ic_indices, self._cfg.trunk_lean
+            landmarks_series, ic_indices, direction, self._cfg.trunk_lean
         )
         knee_flexion_results: list[KneeFlexionResult] = knee_flexion.compute_at_ic(
             landmarks_series, ic_indices, analysis_side, self._cfg.knee_flexion

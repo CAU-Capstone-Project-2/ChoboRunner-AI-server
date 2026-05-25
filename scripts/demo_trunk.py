@@ -79,6 +79,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=1,
         help="N frame마다 1 frame 처리 (default: 1, 모든 frame)",
     )
+    p.add_argument(
+        "--direction",
+        choices=("left_to_right", "right_to_left"),
+        default="left_to_right",
+        help=(
+            "영상 진행 방향 (default: left_to_right). docs/2-3-4 §3-4 사용자 선택. "
+            "Stage A 정정 후 trunk_lean 함수가 direction 인자 박은 catch — "
+            "두 방향 모두 전방=+, 후방=- 정합."
+        ),
+    )
     return p.parse_args(argv)
 
 
@@ -134,8 +144,8 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         extractor._landmarker.close()
 
-    # 시리즈 계산
-    series = compute_series(landmarks_series, cfg.trunk_lean)
+    # 시리즈 계산 (Stage A 이후 direction 인자 필수)
+    series = compute_series(landmarks_series, args.direction, cfg.trunk_lean)
     valid = [x for x in series if np.isfinite(x)]
     mean_val = float(np.mean(valid)) if valid else float("nan")
 

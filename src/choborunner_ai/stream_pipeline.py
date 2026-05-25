@@ -221,7 +221,7 @@ class StreamPipeline(Pipeline):
         ic_indices = [r.frame_index for r in ic_results]
 
         trunk_results = trunk_lean.compute_at_ic(
-            self._landmarks_series, ic_indices, self._cfg.trunk_lean
+            self._landmarks_series, ic_indices, self._direction, self._cfg.trunk_lean
         )
         knee_results = knee_flexion.compute_at_ic(
             self._landmarks_series,
