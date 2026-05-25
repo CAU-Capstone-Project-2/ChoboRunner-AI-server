@@ -14,10 +14,15 @@ scope (Phase 5-A 결정 6건, Day 5 잠금):
 좌표계 (docs §3-2):
 - x 좌→우, y 화면 아래 + (MediaPipe convention)
 
-부호 (docs §7-4):
+부호 (docs §7-4 + §3-4 direction 정합 — Stage A 2026-05-25 정정):
+- direction_sign = +1 if 'left_to_right' else -1 (docs §3-4 사용자 선택 정합)
 - v_trunk = shoulder_center - hip_center
-- theta = atan2(v.x, -v.y) -> 전방 = +, 후방 = -
+- vx_signed = direction_sign * vx
+- theta = atan2(vx_signed, -vy) -> 전방 = +, 후방 = - (direction 무관 정합)
+- foot_strike.foot_strike_deg와 동일 direction 처리 패턴
 - demo2 (legacy/demo_02) 절대값화 폐기 (CLAUDE.md §5-6 부호 보존)
+- Stage A 진단 근거: r2l 영상에서 부호 반전 (trunk_forward_excess_01 -39° vs
+  trunk_forward_01 (l2r) +38°). 14건 종합 진단 (phase6_comprehensive.json) 참조.
 
 visibility (docs §7-2):
 - shoulder L/R + hip L/R 4점 visibility 모두 cfg.visibility_min 통과 시 계산
@@ -105,26 +110,44 @@ class TrunkLeanResult:
 # ============================================================
 
 
-def trunk_lean_deg(pl: PoseLandmarks, cfg: TrunkLeanConfig) -> float:
+def trunk_lean_deg(
+    pl: PoseLandmarks,
+    direction: Literal["left_to_right", "right_to_left"],
+    cfg: TrunkLeanConfig,
+) -> float:
     """단일 frame trunk lean 각도 (°) — 부호 보존 (전방=+, 후방=-).
 
     docs §7-2 visibility 가드: shoulder L/R + hip L/R 4점 visibility 모두
     cfg.visibility_min (default 0.6) 통과 시 계산, 미달 시 NaN.
 
-    docs §7-4 계산:
+    docs §7-4 + §3-4 direction 정합 (Stage A 2026-05-25 정정):
         shoulder_center = (shoulder.left + shoulder.right) / 2
         hip_center      = (hip.left + hip.right) / 2
         v_trunk         = shoulder_center - hip_center
-        theta           = atan2(v.x, -v.y)
+        direction_sign  = +1 if 'left_to_right' else -1
+        vx_signed       = direction_sign * vx
+        theta           = atan2(vx_signed, -vy)
     MediaPipe y축 화면 아래 + 정합 (-v.y로 부호 반전 → 전방 기울기 +).
+    direction_sign으로 좌→우/우→좌 진행 영상 모두 전방=+ 정합 (foot_strike와 동일).
 
     Args:
         pl: PoseLandmarks (Phase 3 6 LandmarkPair).
+        direction: 'left_to_right' 또는 'right_to_left' (docs §3-4 사용자 선택).
+            'left_to_right': 영상 진행 방향 좌→우 (default 시점).
+            'right_to_left': 영상 진행 방향 우→좌.
         cfg: TrunkLeanConfig.
 
     Returns:
         Trunk lean 각도 (°). visibility 미달 또는 vector 길이 ~0 시 NaN.
+
+    Raises:
+        ValueError: direction이 'left_to_right'/'right_to_left' 아닐 시.
     """
+    if direction not in ("left_to_right", "right_to_left"):
+        raise ValueError(
+            f"direction은 'left_to_right' 또는 'right_to_left'만 허용, got {direction!r}"
+        )
+
     visibilities = (
         pl.shoulder.left.visibility,
         pl.shoulder.right.visibility,
@@ -145,7 +168,10 @@ def trunk_lean_deg(pl: PoseLandmarks, cfg: TrunkLeanConfig) -> float:
     if math.hypot(vx, vy) < 1e-9:  # 순수 수학 가드 (CLAUDE.md §8 인라인 허용)
         return float("nan")
 
-    theta_rad = math.atan2(vx, -vy)
+    # direction 부호 처리 (docs §3-4 + foot_strike.foot_strike_deg 패턴 정합)
+    direction_sign = 1.0 if direction == "left_to_right" else -1.0
+    vx_signed = direction_sign * vx
+    theta_rad = math.atan2(vx_signed, -vy)
     return math.degrees(theta_rad)
 
 
@@ -156,6 +182,7 @@ def trunk_lean_deg(pl: PoseLandmarks, cfg: TrunkLeanConfig) -> float:
 
 def compute_series(
     landmarks_series: list[Optional[PoseLandmarks]],
+    direction: Literal["left_to_right", "right_to_left"],
     cfg: TrunkLeanConfig,
 ) -> list[float]:
     """프레임 시퀀스 trunk lean 시계열 (Vertical Slice 호환 인터페이스).
@@ -163,17 +190,22 @@ def compute_series(
     Args:
         landmarks_series: list[PoseLandmarks | None]. None 또는 visibility 미달
             frame은 NaN.
+        direction: 'left_to_right' 또는 'right_to_left' (docs §3-4 사용자 선택).
         cfg: TrunkLeanConfig.
 
     Returns:
         frame별 trunk lean 각도 list (same length as input).
+
+    Raises:
+        ValueError: direction이 'left_to_right'/'right_to_left' 아닐 시
+            (trunk_lean_deg 가드 전파).
     """
     out: list[float] = []
     for pl in landmarks_series:
         if pl is None:
             out.append(float("nan"))
         else:
-            out.append(trunk_lean_deg(pl, cfg))
+            out.append(trunk_lean_deg(pl, direction, cfg))
     return out
 
 
@@ -214,6 +246,7 @@ def classify(deg: float, cfg: TrunkLeanConfig) -> Optional[TrunkLeanClassificati
 def compute_at_ic(
     landmarks_series: list[Optional[PoseLandmarks]],
     ic_indices: list[int],
+    direction: Literal["left_to_right", "right_to_left"],
     cfg: TrunkLeanConfig,
 ) -> list[TrunkLeanResult]:
     """IC ± window 평균 trunk lean (docs §7-3 + §7-2).
@@ -230,10 +263,16 @@ def compute_at_ic(
         landmarks_series: list[PoseLandmarks | None] (전체 영상 시퀀스).
         ic_indices: IC frame index list. 호출자 입력 (Day 5 decision iii — IC
             detector 미완성에서도 정식판 완성 가능).
+        direction: 'left_to_right' 또는 'right_to_left' (docs §3-4 사용자 선택).
+            window 내 모든 frame이 동일 direction (한 영상 분석 동안 고정 — 2-3-4 §3-4).
         cfg: TrunkLeanConfig.
 
     Returns:
         list[TrunkLeanResult] (len == len(ic_indices)). 입력 ic_indices 순서 보존.
+
+    Raises:
+        ValueError: direction이 'left_to_right'/'right_to_left' 아닐 시
+            (trunk_lean_deg 가드 전파).
     """
     results: list[TrunkLeanResult] = []
     offset = cfg.ic_window_offset
@@ -249,7 +288,7 @@ def compute_at_ic(
         for pl in window:
             if pl is None:
                 continue
-            v = trunk_lean_deg(pl, cfg)
+            v = trunk_lean_deg(pl, direction, cfg)
             if math.isfinite(v):
                 finite_vals.append(v)
 
