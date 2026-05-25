@@ -30,7 +30,7 @@ from pydantic import BaseModel, ValidationError
 
 from choborunner_ai.config import AppConfig
 from choborunner_ai.result_serializer import ErrorMessage
-from server.schemas import StopMessage
+from server.schemas import SessionStartMessage, StopMessage
 from server.session import FrameDecodeError, ShortFrameError, StreamSession
 
 logger = logging.getLogger(__name__)
@@ -61,6 +61,18 @@ def _is_stop(text: str) -> bool:
         return False
 
 
+def _parse_session_start(text: str) -> SessionStartMessage | None:
+    """text frame을 SessionStartMessage 로 파싱. schema 위반 시 None.
+
+    docs/2-4-2 §3 — 첫 메시지 영역 분기 (_await_session_start)에서 호출.
+    None 반환 시 호출자는 stop 여부를 추가 확인하거나 malformed error 로 응답한다.
+    """
+    try:
+        return SessionStartMessage.model_validate_json(text)
+    except ValidationError:
+        return None
+
+
 async def _send(websocket: WebSocket, message: BaseModel) -> None:
     """응답 Pydantic 모델 → text frame(JSON) 송신. 송신 실패는 swallow.
 
@@ -73,8 +85,75 @@ async def _send(websocket: WebSocket, message: BaseModel) -> None:
         logger.exception("응답 송신 실패 (swallow)")
 
 
+async def _await_session_start(
+    websocket: WebSocket, timeout_sec: float
+) -> SessionStartMessage | None:
+    """첫 메시지 영역에서 session_start text frame 수신 (docs/2-4-2 §3, Stage C).
+
+    수신 정책 (strict):
+    - 첫 frame이 binary → ``missing_session_metadata`` error 응답 + None 반환
+    - 첫 frame이 text 인데 SessionStartMessage schema 위반:
+        - stop 메시지 → 세션 자체 시작 안 함 (조용히 None 반환, finalize 단계로)
+        - 그 외 schema 위반 → ``malformed_session_metadata`` error 응답 + None 반환
+    - 정상 session_start 수신 → SessionStartMessage 반환
+    - timeout / disconnect → None 반환 (호출자가 finalize 시도)
+
+    Returns:
+        파싱된 SessionStartMessage 또는 None. None 반환 시 호출자는 세션을
+        시작하지 않고 finalize (가능 시) + close.
+    """
+    while True:
+        try:
+            msg = await asyncio.wait_for(websocket.receive(), timeout=timeout_sec)
+        except (WebSocketDisconnect, RuntimeError, asyncio.TimeoutError):
+            return None
+        if msg.get("type") == "websocket.disconnect":
+            return None
+
+        data = msg.get("bytes")
+        text = msg.get("text")
+        if data is not None:
+            await _send(
+                websocket,
+                ErrorMessage(
+                    error_code="missing_session_metadata",
+                    error_detail=(
+                        "binary frame received before session_start text frame "
+                        "(docs/2-4-2 §3)"
+                    ),
+                ),
+            )
+            return None
+        if text is None:
+            # 알 수 없는 메시지 형식 — 조용히 무시하고 다음 메시지 대기
+            continue
+
+        parsed = _parse_session_start(text)
+        if parsed is not None:
+            return parsed
+        # session_start schema 위반 — stop 인지 추가 확인
+        if _is_stop(text):
+            # stop 으로 시작하는 흐름 — 분석 시작 없이 정상 종료
+            return None
+        await _send(
+            websocket,
+            ErrorMessage(
+                error_code="malformed_session_metadata",
+                error_detail=(
+                    "first text frame must be a valid session_start message "
+                    "(docs/2-4-2 §3)"
+                ),
+            ),
+        )
+        return None
+
+
 async def _receive_loop(websocket: WebSocket, state: _RecvState) -> None:
-    """수신 task — binary frame 누적(최신 1장 유지) + 종료 신호 감지."""
+    """수신 task — binary frame 누적(최신 1장 유지) + 종료 신호 감지.
+
+    Stage C 이후: session_start 는 ``_await_session_start`` 에서 이미 처리 완료.
+    본 루프 안에서 추가 session_start 가 도착하면 무시 + warning log (옵션 1).
+    """
     while True:
         try:
             msg = await websocket.receive()
@@ -93,11 +172,17 @@ async def _receive_loop(websocket: WebSocket, state: _RecvState) -> None:
             # 백프레셔 (docs/2-4-2 §7-5): 미처리 frame은 덮어써 drop — 최신성 우선
             state.latest = data
             state.frame_event.set()
-        elif text is not None and _is_stop(text):
-            state.terminal = True
-            state.frame_event.set()
-            return
-        # 그 외 text frame은 무시 — v1 수신 제어 메시지는 stop 1종 (docs/2-4-2 §5-1)
+        elif text is not None:
+            if _is_stop(text):
+                state.terminal = True
+                state.frame_event.set()
+                return
+            # 중복 session_start (옵션 1: 무시 + warning) — 이미 시작된 세션은 변경 X
+            if _parse_session_start(text) is not None:
+                logger.warning(
+                    "session_start received after session already started — ignored"
+                )
+            # 그 외 text frame은 무시 (docs/2-4-2 §5-1)
 
 
 async def _process_one(
@@ -164,17 +249,42 @@ async def _process_loop(
 
 
 async def ws_inference(websocket: WebSocket) -> None:
-    """WS 추론 엔드포인트 핸들러 — docs/2-4-2 §3 메시지 흐름.
+    """WS 추론 엔드포인트 핸들러 — docs/2-4-2 §3 메시지 흐름 (Stage C).
 
-    첫 binary frame 수신 즉시 분석을 시작한다(별도 start 메시지 없음,
-    docs/2-4-2 §3). stop 수신 / 연결 끊김 / 무수신 타임아웃 시 ``analysis_result``
-    1회 송신 후 세션을 정리한다.
+    흐름:
+    1. WebSocket accept
+    2. session_start text frame 수신 (timeout 적용)
+       - 정상 수신 → StreamSession 생성 후 본 처리 흐름 진입
+       - missing / malformed → error 응답 + 세션 종료
+       - stop 메시지로 시작 → 세션 시작 없이 종료
+       - timeout / disconnect → 세션 시작 없이 종료
+    3. 본 처리 흐름: recv_task + proc_task 병행 → stop / disconnect / timeout 시 종료
+    4. 종료 트리거 무관 — finalize + analysis_result 송신 시도 후 반드시 close
 
     경로는 ``server/main.py``가 ``cfg.websocket.endpoint_path``로 등록한다.
     """
     await websocket.accept()
     cfg: AppConfig = websocket.app.state.cfg
-    session = StreamSession(cfg)
+
+    # 1. session_start 수신 — strict (docs/2-4-2 §3, Stage C)
+    metadata = await _await_session_start(
+        websocket, cfg.websocket.no_frame_timeout_sec
+    )
+    if metadata is None:
+        # error 응답은 _await_session_start 안에서 이미 송신 완료 (해당 case).
+        # stop / disconnect / timeout / 알 수 없는 형식 case 는 조용히 종료.
+        try:
+            await websocket.close()
+        except Exception:
+            pass
+        return
+
+    # 2. StreamSession 생성 (수신한 metadata 의 analysis_side + direction 반영)
+    session = StreamSession(
+        cfg,
+        analysis_side=metadata.analysis_side,
+        direction=metadata.direction,
+    )
     state = _RecvState()
 
     try:
