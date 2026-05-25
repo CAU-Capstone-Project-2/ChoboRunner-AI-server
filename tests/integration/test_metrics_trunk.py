@@ -72,7 +72,12 @@ def test_jaemin_mean_matches_baseline(
     finally:
         extractor._landmarker.close()
 
-    series_deg = compute_series(landmarks_series, app_cfg.trunk_lean)
+    # jaemin.mp4 = left_to_right 진행 영상 (phase6_comprehensive 단정).
+    # Stage A 정정 후 direction='left_to_right' → direction_sign=+1 →
+    # atan2(+1*vx, -vy) = atan2(vx, -vy) 영역 정합. baseline 3.651° 보존.
+    series_deg = compute_series(
+        landmarks_series, "left_to_right", app_cfg.trunk_lean
+    )
     finite_vals = [v for v in series_deg if math.isfinite(v)]
     assert finite_vals, "valid trunk lean frame 0개 (visibility 또는 입력 점검 필요)"
 
