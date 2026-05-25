@@ -1,0 +1,41 @@
+{
+  "scenario": "normal_flow",
+  "input": {
+    "video": "data\\recalibration_v1\\baseline\\baseline_long_01_steady.mp4",
+    "direction": "right_to_left",
+    "analysis_side": "left"
+  },
+  "elapsed_sec": 52.21546710000075,
+  "stream_stats": {
+    "frame_inference_count": 511,
+    "progress_count": 34,
+    "error_count": 0,
+    "last_progress_stage": "analyzing"
+  },
+  "final_status": "low_confidence",
+  "final_analysis_side": "left",
+  "final_metrics": {
+    "foot_strike_pattern": "FFS",
+    "foot_strike_angle_deg": -79.0351518554504,
+    "initial_knee_flexion_deg": 31.178906602285,
+    "trunk_lean_deg": 2.6359371903241957
+  },
+  "checks": [
+    {
+      "name": "type==analysis_result",
+      "pass": true,
+      "value": "analysis_result"
+    },
+    {
+      "name": "status set",
+      "pass": true,
+      "value": "low_confidence"
+    },
+    {
+      "name": "frame_inference > 0",
+      "pass": true,
+      "value": 511
+    }
+  ],
+  "result": "PASS"
+}

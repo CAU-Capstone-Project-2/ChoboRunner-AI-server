@@ -1,0 +1,26 @@
+{
+  "scenario": "missing_session_metadata",
+  "input": {
+    "first_message": "binary frame (session_start 없이)"
+  },
+  "elapsed_sec": 0.011784800000896212,
+  "response": {
+    "type": "error",
+    "frame_index": null,
+    "error_code": "missing_session_metadata",
+    "error_detail": "binary frame received before session_start text frame (docs/2-4-2 §3)"
+  },
+  "checks": [
+    {
+      "name": "type==error",
+      "pass": true,
+      "value": "error"
+    },
+    {
+      "name": "error_code=='missing_session_metadata'",
+      "pass": true,
+      "value": "missing_session_metadata"
+    }
+  ],
+  "result": "PASS"
+}
