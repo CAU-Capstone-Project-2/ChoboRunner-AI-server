@@ -231,6 +231,7 @@ class Pipeline:
         timestamp_ms: int,
         analysis_side: Literal["left", "right"],
         *,
+        frame_index: int,
         frame_results: list[FrameVisibilityResult],
         landmarks_series: list[Optional[PoseLandmarks]],
         body_inclusion_results: list[FrameGeometryResult],
@@ -252,6 +253,8 @@ class Pipeline:
             frame: BGR np.ndarray.
             timestamp_ms: MediaPipe stream 모드 timestamp (호출자가 엄격 증가 보장).
             analysis_side: 'left' 또는 'right'.
+            frame_index: 현재 frame의 0-based 인덱스 (배치=enumerate idx, 스트림=
+                ``StreamPipeline._frame_count``). 진단 로그 식별자 용도.
             frame_results: §5-1 visibility 누적 컨테이너 (in-place append).
             landmarks_series: 전체 frame landmark 시퀀스 (pose 미검출은 None).
             body_inclusion_results: §5-2 body 포함 누적 컨테이너.
@@ -266,7 +269,12 @@ class Pipeline:
                 frame, timestamp_ms, analysis_side
             )
         except Exception:
-            logger.exception("_accumulate_one_frame: frame 처리 예외 (swallow, skip)")
+            logger.exception(
+                "_accumulate_one_frame: frame 처리 예외 (swallow, skip) "
+                "[frame_index=%d, timestamp_ms=%d]",
+                frame_index,
+                timestamp_ms,
+            )
             landmarks_series.append(None)
             return False
 
@@ -568,6 +576,7 @@ class Pipeline:
                 frame,
                 timestamp_ms,
                 analysis_side,
+                frame_index=idx,
                 frame_results=frame_results,
                 landmarks_series=landmarks_series,
                 body_inclusion_results=body_inclusion_results,
