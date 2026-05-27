@@ -166,10 +166,14 @@ class StreamPipeline(Pipeline):
         mp_ts = max(timestamp_ms, self._last_mp_ts + 1)
         self._last_mp_ts = mp_ts
 
+        # debug 추적 식별자는 wire 규약 timestamp_ms (bump 전 원본) — backend 상관 용이
+        logger.debug("push_frame: timestamp_ms=%d", timestamp_ms)
+
         pose_detected = self._accumulate_one_frame(
             frame,
             mp_ts,
             self._analysis_side,
+            frame_index=frame_index,
             frame_results=self._frame_results,
             landmarks_series=self._landmarks_series,
             body_inclusion_results=self._body_inclusion_results,
