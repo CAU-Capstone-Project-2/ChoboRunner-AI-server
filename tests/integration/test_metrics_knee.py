@@ -83,7 +83,12 @@ def knee_measurement() -> dict:
         extractor._landmarker.close()
 
     # IC detector + low 제외 (docs §4-3 정합)
-    ic_results = compute_ic_indices(landmarks_series, "left", cfg.ic)
+    # direction='left_to_right': jaemin.mp4 baseline 계측 시점의 direction_sign=+1.0
+    # 동작 보존 (Stage 1 direction fix 이전 baseline과 동일 결과). 실 영상 진행
+    # 방향과의 일치 여부는 Stage J 영상 baseline 재정합 마일스톤 대상.
+    ic_results = compute_ic_indices(
+        landmarks_series, "left", "left_to_right", cfg.ic
+    )
     valid_ic_indices = [
         r.frame_index for r in ic_results if r.confidence != "low"
     ]

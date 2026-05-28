@@ -79,7 +79,10 @@ def ic_measurement() -> dict:
     finally:
         extractor._landmarker.close()
 
-    results = compute_ic_indices(landmarks_series, "left", cfg.ic)
+    # direction='left_to_right': jaemin.mp4 baseline 계측 시점의 direction_sign=+1.0
+    # 동작 보존 (Stage 1 direction fix 이전 baseline과 동일 결과). 실제 영상
+    # 진행 방향과 일치 여부는 별도 Stage J 영상 baseline 재정합 마일스톤 대상.
+    results = compute_ic_indices(landmarks_series, "left", "left_to_right", cfg.ic)
     frame_indices = [r.frame_index for r in results]
     strides = (
         [

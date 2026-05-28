@@ -85,7 +85,7 @@ def fsp_measurement() -> dict:
     finally:
         extractor._landmarker.close()
 
-    ic_results = compute_ic_indices(landmarks_series, "left", cfg.ic)
+    ic_results = compute_ic_indices(landmarks_series, "left", DIRECTION, cfg.ic)
     valid_ic_indices = [
         r.frame_index for r in ic_results if r.confidence != "low"
     ]
