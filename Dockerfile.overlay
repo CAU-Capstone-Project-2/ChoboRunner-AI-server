@@ -54,9 +54,14 @@ RUN useradd --create-home --uid 10001 appuser
 # builder가 만든 venv 복사 — 동일 베이스라 바이너리 호환.
 # imageio-ffmpeg의 static ffmpeg 바이너리도 venv 안에 포함돼 함께 복사된다.
 COPY --from=builder /opt/venv /opt/venv
+# Overlay 컨테이너 한정 모델 분기 — WS 추론 서버는 LITE, Overlay는 FULL
+# (docs/2-3-3 §3-2 "운영 분기" 단락). AppConfig env_prefix="CHOBO_" +
+# env_nested_delimiter="__" 정합. WS 컨테이너는 본 env 미주입 → 코드 default
+# (assets/models/pose_landmarker_lite.task) 사용.
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1
+    PYTHONDONTWRITEBYTECODE=1 \
+    CHOBO_MEDIAPIPE_POSE__MODEL_PATH=assets/models/pose_landmarker_full.task
 
 WORKDIR /app
 
