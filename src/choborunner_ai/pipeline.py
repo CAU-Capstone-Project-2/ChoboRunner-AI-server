@@ -422,7 +422,7 @@ class Pipeline:
 
         # ── 3. Phase 5 metrics (lock 8-H-10) ──
         ic_results: list[ICResult] = compute_ic_indices(
-            landmarks_series, analysis_side, self._cfg.ic
+            landmarks_series, analysis_side, direction, self._cfg.ic
         )
         ic_indices = [r.frame_index for r in ic_results]
 

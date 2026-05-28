@@ -151,15 +151,27 @@ class ICDetector:
     Args:
         cfg: ICDetectorConfig — fps / buffer_size / lookahead / refine_window /
             min_ic_interval (§4 + 부록 C 정합).
+        direction: 'left_to_right' 또는 'right_to_left'. Stage 1 heel_rel_x
+            local max 검출이 진행 방향에 따라 부호가 뒤집히는 문제를
+            direction_sign(+1/-1) 곱으로 정합 (trunk_lean / foot_strike 동일 패턴).
         visibility_min: Stage 1 visibility 가드 임계 (default 0.6, 부록 B
             VISIBILITY_TH 정합). ⚠️ ICDetectorConfig 신규 필드 검토 5-B-2 또는
             별도.
     """
 
     def __init__(
-        self, cfg: ICDetectorConfig, visibility_min: float = 0.6
+        self,
+        cfg: ICDetectorConfig,
+        direction: Literal["left_to_right", "right_to_left"],
+        visibility_min: float = 0.6,
     ) -> None:
         self._cfg = cfg
+        self._direction = direction
+        # direction_sign: l2r=+1.0, r2l=-1.0 — heel_rel_x를 항상 "전방 +" 부호로
+        # 정렬해 Stage 1 local max 검출이 두 진행 방향 모두에서 heel-strike에 대응.
+        self._direction_sign: float = (
+            1.0 if direction == "left_to_right" else -1.0
+        )
         self._visibility_min = visibility_min
         # buffer: deque of dict (frame_idx, heel_rel_x, heel_y, foot_y, visibility)
         self._buffer: deque[dict] = deque(maxlen=cfg.buffer_size)
@@ -213,10 +225,12 @@ class ICDetector:
         # visibility: heel + foot_index 최소값 (부록 B 의사코드 정합)
         vis = min(side_heel.visibility, side_foot.visibility)
 
+        # heel_rel_x: direction_sign 곱으로 "전방 +"로 정렬 → r2l 영상에서도
+        # heel-strike가 local MAX로 동일 검출되도록 정합 (Stage 1 direction fix).
         self._buffer.append(
             {
                 "frame_idx": frame_idx,
-                "heel_rel_x": side_heel.x - pelvis_x,
+                "heel_rel_x": self._direction_sign * (side_heel.x - pelvis_x),
                 "heel_y": side_heel.y,
                 "foot_y": side_foot.y,
                 "visibility": vis,
@@ -356,6 +370,7 @@ class ICDetector:
 def compute_ic_indices(
     landmarks_series: list[Optional[PoseLandmarks]],
     analysis_side: Literal["left", "right"],
+    direction: Literal["left_to_right", "right_to_left"],
     cfg: ICDetectorConfig,
     visibility_min: float = 0.6,
 ) -> list[ICResult]:
@@ -368,6 +383,9 @@ def compute_ic_indices(
         landmarks_series: `list[PoseLandmarks | None]` (decision i β).
             Pipeline.run_on_video_file 흐름 정합 (pose 미검출 frame None).
         analysis_side: 'left' 또는 'right' (decision iii).
+        direction: 'left_to_right' 또는 'right_to_left'. Stage 1 heel_rel_x
+            local max 검출의 부호를 진행 방향에 따라 정렬
+            (trunk_lean / foot_strike 동일 패턴 정합).
         cfg: ICDetectorConfig.
         visibility_min: Stage 1 visibility 가드 임계 (default 0.6).
 
@@ -386,7 +404,7 @@ def compute_ic_indices(
     Raises:
         ValueError: analysis_side가 'left'/'right' 아닐 시 (on_new_frame 가드 전파).
     """
-    detector = ICDetector(cfg, visibility_min=visibility_min)
+    detector = ICDetector(cfg, direction, visibility_min=visibility_min)
     results: list[ICResult] = []
     for idx, pl in enumerate(landmarks_series):
         if pl is None:

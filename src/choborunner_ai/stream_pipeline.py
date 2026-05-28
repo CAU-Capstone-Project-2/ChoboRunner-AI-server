@@ -220,7 +220,10 @@ class StreamPipeline(Pipeline):
             stage별 ``message`` + analyzing 단계 한정 ``feedback_messages``.
         """
         ic_results = compute_ic_indices(
-            self._landmarks_series, self._analysis_side, self._cfg.ic
+            self._landmarks_series,
+            self._analysis_side,
+            self._direction,
+            self._cfg.ic,
         )
         ic_indices = [r.frame_index for r in ic_results]
 

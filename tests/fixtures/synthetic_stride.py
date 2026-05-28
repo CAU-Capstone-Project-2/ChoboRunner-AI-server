@@ -80,6 +80,7 @@ def generate_synthetic_stride_series(
     noise_sigma: float = 0.005,
     heel_peak_lead_frames: int = DEFAULT_HEEL_PEAK_LEAD_FRAMES,
     analysis_side: str = "left",
+    motion_direction: str = "left_to_right",
     seed: int = 42,
 ) -> tuple[list[PoseLandmarks], list[int]]:
     """합성 PoseLandmarks 시퀀스 + ground truth IC frames 생성.
@@ -93,6 +94,10 @@ def generate_synthetic_stride_series(
         noise_sigma: Gaussian noise σ (정규화 좌표). 부록 D 0.003~0.012 범위.
         heel_peak_lead_frames: heel forward peak가 실제 IC보다 일찍 N frame.
         analysis_side: 'left' 또는 'right' — 해당측 heel/foot만 motion.
+        motion_direction: 'left_to_right' (default) 또는 'right_to_left'.
+            r2l이면 heel.x 진폭 부호를 뒤집어 heel-strike 시점 heel.x < pelvis.x
+            (heel_rel_x local MIN) 시나리오 생성. ICDetector direction 인자에
+            동일 값을 전달해 검증.
         seed: numpy random seed.
 
     Returns:
@@ -107,8 +112,10 @@ def generate_synthetic_stride_series(
     gt_ic_frames = default_gt_ic_frames(fps, stride_sec, duration_sec)
     first_ic = gt_ic_frames[0] if gt_ic_frames else 0
 
-    # 모션 진폭 (정규화 좌표)
-    A_x_heel = 0.15  # heel forward/backward 진폭 (pelvis 대비)
+    # 모션 진폭 (정규화 좌표). r2l이면 x 부호 반전 → heel.x 진행 방향이 좌측이고
+    # heel-strike 시점 heel.x < pelvis.x (heel_rel_x 음의 최소).
+    motion_sign = 1.0 if motion_direction == "left_to_right" else -1.0
+    A_x_heel = 0.15 * motion_sign  # heel forward/backward 진폭 (pelvis 대비)
     A_y_heel = 0.08  # heel vertical 진폭
 
     # 정적 base 좌표
@@ -119,7 +126,8 @@ def generate_synthetic_stride_series(
     ankle_y = 0.85
     heel_base_y = 0.90
     foot_offset_y = 0.02  # foot_index는 heel보다 약간 더 아래
-    foot_offset_x = 0.02  # foot_index는 heel보다 약간 더 앞
+    # foot_index는 heel보다 약간 더 앞 — 진행 방향 부호와 정합
+    foot_offset_x = 0.02 * motion_sign
 
     heel_peak_t = first_ic - heel_peak_lead_frames  # heel.x peak 위치
 

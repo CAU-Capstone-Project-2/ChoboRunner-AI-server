@@ -1,13 +1,15 @@
-"""ic_detector.py unit 테스트 (Phase 5-B-3).
+"""ic_detector.py unit 테스트 (Phase 5-B-3 + Stage 1 direction fix).
 
 5-B-1 sanity (Stage 1 단독) + 5-B-2 sanity (hybrid) pytest 승격 + edge case 보강.
 
-카테고리 (10 case):
+카테고리:
 A. compute_ic_indices batch wrapper 정상 동작 (부록 D 합성 hybrid MAE baseline)
 B. 입력 edge case (empty / all None / None 섞임 / low vis / warmup 부족)
 C. MIN_IC_INTERVAL 가드 (짧은 stride)
 D. analysis_side 가드 (ValueError)
 E. _find_pos_to_neg helper 단독 (정상 / no crossing)
+F. direction 'right_to_left' 정합 (Stage 1 direction fix — heel-strike가 r2l에서도
+   동일 frame 검출, l2r과 부호만 반전)
 
 영상 의존 X — 합성 PoseLandmarks (tests/fixtures/synthetic_stride.py).
 """
@@ -73,7 +75,7 @@ def _make_static_pose(vis: float = 0.9) -> PoseLandmarks:
 def test_synthetic_hybrid_mae_baseline(cfg: ICDetectorConfig):
     """부록 D 합성 hybrid MAE baseline 28.6ms (Phase 5-B-2 anchor) 재현."""
     series, gt = generate_synthetic_stride_series(noise_sigma=0.005)
-    results = compute_ic_indices(series, "left", cfg)
+    results = compute_ic_indices(series, "left", "left_to_right", cfg)
     detected = [r.frame_index for r in results]
     assert len(results) == len(gt), f"검출 {len(results)} vs GT {len(gt)}"
     mae = _match_and_mae(detected, gt, DEFAULT_FPS)
@@ -92,13 +94,13 @@ def test_synthetic_hybrid_mae_baseline(cfg: ICDetectorConfig):
 
 def test_empty_input(cfg: ICDetectorConfig):
     """빈 list 입력 → 빈 list 반환."""
-    results = compute_ic_indices([], "left", cfg)
+    results = compute_ic_indices([], "left", "left_to_right", cfg)
     assert results == []
 
 
 def test_all_none_frames(cfg: ICDetectorConfig):
     """모든 frame None → 빈 list (buffer 비어있음, IC 검출 X)."""
-    results = compute_ic_indices([None] * 30, "left", cfg)
+    results = compute_ic_indices([None] * 30, "left", "left_to_right", cfg)
     assert results == []
 
 
@@ -107,7 +109,7 @@ def test_mixed_none_frames(cfg: ICDetectorConfig):
     series, gt = generate_synthetic_stride_series(noise_sigma=0.005)
     # 5번째 frame을 None으로 교체 (warmup 영역, 검출 영향 작음)
     series[5] = None
-    results = compute_ic_indices(series, "left", cfg)
+    results = compute_ic_indices(series, "left", "left_to_right", cfg)
     assert len(results) >= 1, "None skip 후 IC 검출 0"
     # frame_index는 enumerate 절대 인덱스 → 정상 frame_idx 유지
     for r in results:
@@ -117,14 +119,14 @@ def test_mixed_none_frames(cfg: ICDetectorConfig):
 def test_low_visibility_no_ic(cfg: ICDetectorConfig):
     """모든 landmark visibility 0.3 (< 0.6) → Stage 1 visibility 가드로 IC 0."""
     series = [_make_static_pose(vis=0.3) for _ in range(30)]
-    results = compute_ic_indices(series, "left", cfg)
+    results = compute_ic_indices(series, "left", "left_to_right", cfg)
     assert results == []
 
 
 def test_buffer_warmup_insufficient(cfg: ICDetectorConfig):
     """buffer warmup 미충족 (3 frame < lookahead*2+1=7) → IC 0."""
     series = [_make_static_pose() for _ in range(3)]
-    results = compute_ic_indices(series, "left", cfg)
+    results = compute_ic_indices(series, "left", "left_to_right", cfg)
     assert results == []
 
 
@@ -144,7 +146,7 @@ def test_min_ic_interval_guard():
         duration_sec=3.0,
         noise_sigma=0.003,
     )
-    results = compute_ic_indices(series, "left", cfg)
+    results = compute_ic_indices(series, "left", "left_to_right", cfg)
     # GT는 짧은 stride라 더 많지만, MIN_IC_INTERVAL 가드로 검출 IC 수 < GT
     assert len(results) < len(gt), (
         f"검출 {len(results)} >= GT {len(gt)} — MIN_IC_INTERVAL 가드 미작동"
@@ -160,7 +162,7 @@ def test_analysis_side_invalid_raises(cfg: ICDetectorConfig):
     """analysis_side='top' (잘못된 값) → ValueError."""
     series, _ = generate_synthetic_stride_series(noise_sigma=0.005)
     with pytest.raises(ValueError, match="analysis_side"):
-        compute_ic_indices(series, "top", cfg)  # type: ignore[arg-type]
+        compute_ic_indices(series, "top", "left_to_right", cfg)  # type: ignore[arg-type]
 
 
 # ============================================================
@@ -188,3 +190,102 @@ def test_find_pos_to_neg_multiple_crossings():
     crossings = ICDetector._find_pos_to_neg(velocities)
     # v[0]>0 + v[1]<=0 (i=0), v[2]>0 + v[3]<=0 (i=2)
     assert crossings == [0, 2]
+
+
+# ============================================================
+# F. direction 'right_to_left' 정합 (Stage 1 direction fix)
+# ============================================================
+#
+# 본 카테고리는 Stage 1 direction fix 검증 — heel_rel_x 계산에 direction_sign
+# (+1 / -1) 곱이 적용돼, r2l 시나리오(heel-strike 시점 heel.x < pelvis.x →
+# raw heel_rel_x local MIN)에서도 heel-strike가 동일 frame에서 local MAX로
+# 검출되는지 확인한다. Fix 적용 이전이면 r2l 시점에 IC가 누락되거나 push-off
+# 시점(heel_rel_x local MAX)에 잘못 검출됐다.
+
+
+def test_r2l_synthetic_matches_l2r_frames(cfg: ICDetectorConfig):
+    """l2r과 r2l 합성 시계열 → 동일 GT frame에서 IC 검출 (direction_sign 정합).
+
+    motion_direction='right_to_left'이면 heel_rel_x 진폭 부호 반전.
+    direction='right_to_left'를 ICDetector에 전달하면 direction_sign=-1.0이
+    부호를 다시 뒤집어 결과적으로 l2r과 동일한 buffer.heel_rel_x 시계열
+    (정렬 후) → 동일 frame에서 local MAX 검출.
+    """
+    l2r_series, gt = generate_synthetic_stride_series(
+        noise_sigma=0.005, motion_direction="left_to_right"
+    )
+    r2l_series, gt_r2l = generate_synthetic_stride_series(
+        noise_sigma=0.005, motion_direction="right_to_left"
+    )
+    assert gt == gt_r2l, "GT IC frames 동일 (motion_direction은 phase 영향 X)"
+
+    l2r_results = compute_ic_indices(l2r_series, "left", "left_to_right", cfg)
+    r2l_results = compute_ic_indices(r2l_series, "left", "right_to_left", cfg)
+
+    l2r_frames = [r.frame_index for r in l2r_results]
+    r2l_frames = [r.frame_index for r in r2l_results]
+
+    assert len(r2l_results) == len(gt), (
+        f"r2l 검출 {len(r2l_results)} vs GT {len(gt)} — direction fix 미적용 의심"
+    )
+    assert r2l_frames == l2r_frames, (
+        f"l2r {l2r_frames} vs r2l {r2l_frames} — direction_sign 정렬 후 동일해야 함"
+    )
+
+
+def test_r2l_synthetic_mae_baseline(cfg: ICDetectorConfig):
+    """r2l 합성 시계열 → MAE도 l2r baseline과 동일 자릿수 (28.6ms ±5ms)."""
+    series, gt = generate_synthetic_stride_series(
+        noise_sigma=0.005, motion_direction="right_to_left"
+    )
+    results = compute_ic_indices(series, "left", "right_to_left", cfg)
+    detected = [r.frame_index for r in results]
+    assert len(results) == len(gt), f"검출 {len(results)} vs GT {len(gt)}"
+    mae = _match_and_mae(detected, gt, DEFAULT_FPS)
+    assert abs(mae - HYBRID_BASELINE_MAE_MS) <= TOLERANCE_MS, (
+        f"r2l MAE {mae:.1f}ms (baseline {HYBRID_BASELINE_MAE_MS}ms "
+        f"±{TOLERANCE_MS}ms 외)"
+    )
+
+
+def test_r2l_with_wrong_direction_misses_ic(cfg: ICDetectorConfig):
+    """r2l 합성 시계열에 direction='left_to_right' 전달 → 잘못된 frame 검출 검증.
+
+    direction fix 적용 이전 동작 재현: r2l motion인데 direction_sign=+1로 두면
+    raw heel_rel_x의 부호가 그대로 buffer에 적재돼 heel-strike 시점이 local MIN.
+    local MAX 검출은 stride 중간(swing apex, push-off 부근, heel_rel_x 양의 피크)
+    을 잡는다 → 검출 frame이 GT 대비 stride 절반(~10 frame) 어긋남.
+
+    개수는 비슷할 수 있으나 frame 정확도가 무너지는지 확인 (Stage J FSP/KF
+    이상치 root와 동일 패턴).
+    """
+    series, gt = generate_synthetic_stride_series(
+        noise_sigma=0.005, motion_direction="right_to_left"
+    )
+    # 잘못된 direction 전달 — fix 적용 이전 버그 시나리오
+    results = compute_ic_indices(series, "left", "left_to_right", cfg)
+    detected = [r.frame_index for r in results]
+    mae_ms = _match_and_mae(detected, gt, DEFAULT_FPS)
+    # 정상 direction이면 ~28.6ms, wrong direction이면 stride 절반(~350ms)
+    # 어긋남을 기대 → 200ms 이상이면 frame mismatch 확정.
+    assert mae_ms > 200.0, (
+        f"wrong direction에도 MAE {mae_ms:.1f}ms ≤ 200ms — direction이 실제 "
+        "검출 frame에 영향 미치지 않는 것 의심"
+    )
+
+
+def test_r2l_analysis_side_right(cfg: ICDetectorConfig):
+    """r2l + analysis_side='right' 조합 (docs 2-conf 표 우측 카메라 시나리오).
+
+    motion_direction='right_to_left'이면 우측 다리에 motion 발생. analysis_side
+    'right' 지정 시에도 r2l direction 적용으로 정상 검출.
+    """
+    series, gt = generate_synthetic_stride_series(
+        noise_sigma=0.005,
+        motion_direction="right_to_left",
+        analysis_side="right",
+    )
+    results = compute_ic_indices(series, "right", "right_to_left", cfg)
+    assert len(results) == len(gt), (
+        f"r2l+right 검출 {len(results)} vs GT {len(gt)}"
+    )
