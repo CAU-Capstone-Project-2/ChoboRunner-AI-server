@@ -280,6 +280,10 @@ async def ws_inference(websocket: WebSocket) -> None:
         return
 
     # 2. StreamSession 생성 (수신한 metadata 의 analysis_side + direction 반영)
+    logger.info(
+        "session_start received: side=%s direction=%s",
+        metadata.analysis_side, metadata.direction,
+    )
     session = StreamSession(
         cfg,
         analysis_side=metadata.analysis_side,
