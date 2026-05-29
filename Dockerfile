@@ -21,6 +21,16 @@ COPY pyproject.toml README.md ./
 COPY src/ ./src/
 RUN pip install .
 
+# MediaPipe Pose 모델 — 공식 CDN에서 다운로드 + SHA256 검증으로 확보한다
+# (docs/docker-container §4). 모델은 git 트래킹에서 제외돼 있으므로 빌드
+# 컨텍스트에 없다 — 누락·변조는 sha256sum -c 가 빌드 단계에서 즉시 실패시킨다.
+# Google이 /latest/를 갱신하면 SHA 불일치로 빌드가 깨져 즉시 알게 된다.
+ARG POSE_LITE_URL=https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task
+ARG POSE_LITE_SHA256=59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a
+RUN mkdir -p /build/assets/models \
+    && python -c "import urllib.request; urllib.request.urlretrieve('$POSE_LITE_URL', '/build/assets/models/pose_landmarker_lite.task')" \
+    && echo "$POSE_LITE_SHA256  /build/assets/models/pose_landmarker_lite.task" | sha256sum -c -
+
 # ============================================================
 # Stage 2: runtime — 실행 전용 (docs/docker-container §3-3)
 #   pip·컴파일러 없음. venv + 앱 코드(server/) + 모델만 담는다.
@@ -51,8 +61,9 @@ WORKDIR /app
 
 # 앱 코드(server/) + MediaPipe 모델. choborunner_ai 라이브러리는 builder의
 # venv에 이미 설치돼 src/ 재복사는 불필요하다 (docs/docker-container §3-3).
+# 모델은 builder가 CDN에서 받아 SHA 검증을 통과한 산출물만 복사된다.
 COPY --chown=appuser:appuser server/ ./server/
-COPY --chown=appuser:appuser assets/models/ ./assets/models/
+COPY --from=builder --chown=appuser:appuser /build/assets/models/ ./assets/models/
 
 USER appuser
 EXPOSE 8000
