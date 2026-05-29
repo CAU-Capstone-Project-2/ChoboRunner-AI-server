@@ -31,6 +31,17 @@ COPY pyproject.toml README.md ./
 COPY src/ ./src/
 RUN pip install .
 
+# MediaPipe Pose 모델(FULL) — 공식 CDN에서 다운로드 + SHA256 검증으로 확보한다
+# (docs/docker-container §4). git 트래킹 폐기 — 누락·변조는 sha256sum -c 가
+# 빌드 단계에서 즉시 실패시킨다. Google이 /latest/를 갱신하면 SHA 불일치로
+# 빌드가 깨져 즉시 알게 된다. SHA는 2026-05-28 Tae-young 검증값
+# (Stage J 14건 + 실서비스 1건 + 시각 검증과 동일한 모델).
+ARG POSE_FULL_URL=https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task
+ARG POSE_FULL_SHA256=4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad
+RUN mkdir -p /build/assets/models \
+    && python -c "import urllib.request; urllib.request.urlretrieve('$POSE_FULL_URL', '/build/assets/models/pose_landmarker_full.task')" \
+    && echo "$POSE_FULL_SHA256  /build/assets/models/pose_landmarker_full.task" | sha256sum -c -
+
 # ============================================================
 # Stage 2: runtime — 실행 전용 (docs/docker-container §3-3)
 #   pip·컴파일러 없음. venv + 앱 코드(server/) + 모델만 담는다.
@@ -54,16 +65,22 @@ RUN useradd --create-home --uid 10001 appuser
 # builder가 만든 venv 복사 — 동일 베이스라 바이너리 호환.
 # imageio-ffmpeg의 static ffmpeg 바이너리도 venv 안에 포함돼 함께 복사된다.
 COPY --from=builder /opt/venv /opt/venv
+# Overlay 컨테이너 한정 모델 분기 — WS 추론 서버는 LITE, Overlay는 FULL
+# (docs/2-3-3 §3-2 "운영 분기" 단락). AppConfig env_prefix="CHOBO_" +
+# env_nested_delimiter="__" 정합. WS 컨테이너는 본 env 미주입 → 코드 default
+# (assets/models/pose_landmarker_lite.task) 사용.
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1
+    PYTHONDONTWRITEBYTECODE=1 \
+    CHOBO_MEDIAPIPE_POSE__MODEL_PATH=assets/models/pose_landmarker_full.task
 
 WORKDIR /app
 
 # 앱 코드(server/) + MediaPipe 모델. choborunner_ai 라이브러리는 builder의
 # venv에 이미 설치돼 src/ 재복사는 불필요하다 (docs/docker-container §3-3).
+# 모델은 builder가 CDN에서 받아 SHA 검증을 통과한 산출물만 복사된다.
 COPY --chown=appuser:appuser server/ ./server/
-COPY --chown=appuser:appuser assets/models/ ./assets/models/
+COPY --from=builder --chown=appuser:appuser /build/assets/models/ ./assets/models/
 
 USER appuser
 EXPOSE 8000

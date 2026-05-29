@@ -17,9 +17,9 @@ tmp
 data
 samples
 
-# 큰 미디어·산출물 — 단 MediaPipe 모델은 빌드에 필요하므로 유지 (§4)
+# 큰 미디어·산출물 — MediaPipe 모델은 builder가 CDN에서 SHA fetch로 확보하므로
+# 빌드 컨텍스트에 둘 필요가 없다 (§4). assets/* 전체를 제외한다.
 assets/*
-!assets/models
 
 # 문서·로그 (README.md는 pyproject readme라 유지)
 CLAUDE.md

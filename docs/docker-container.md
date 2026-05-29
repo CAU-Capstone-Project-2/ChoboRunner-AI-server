@@ -167,9 +167,9 @@ tmp/
 data/
 samples/
 
-# 큰 미디어·산출물 — 단 MediaPipe 모델은 빌드에 필요하므로 유지 (§4)
+# 큰 미디어·산출물 — 모델은 builder가 CDN에서 SHA fetch로 확보하므로
+# 빌드 컨텍스트에 둘 필요가 없다 (§4).
 assets/*
-!assets/models/
 
 # 문서·로그 (README.md는 pyproject readme라 유지)
 CLAUDE.md
@@ -177,17 +177,33 @@ CLAUDE.local.md
 *.log
 ```
 
-> `assets/*`로 전체를 제외하되 `!assets/models/`로 모델 디렉터리만 되살린다 — `.dockerignore`와 `.gitignore`는 별개의 파일이며, 모델은 빌드 컨텍스트에 남아야 한다(§4).
+> `assets/*` 전체를 빌드 컨텍스트에서 제외한다 — 모델은 host 파일시스템이 아니라 builder가 CDN에서 직접 받는다(§4).
 
 ---
 
-## 4. MediaPipe 모델 파일 확보 전략
+## 4. MediaPipe 모델 파일 확보 전략 (2026-05-29 개정)
 
-추론 모델 `assets/models/pose_landmarker_lite.task`(약 5.5 MB, lite)는 **git에 커밋되어 레포에 포함**된다(커밋 `46de5ed`). `docker build`는 파일시스템 빌드 컨텍스트에서 `COPY`하므로(§3-4), 개발 머신은 물론 **CI의 클린 클론에서도 모델이 존재**한다 — 별도 다운로드 단계 없이 빌드가 자기완결적으로 동작한다.
+`.gitignore` 라인 101(`assets/models/*.task`)이 가리키는 대로 **모델 파일은 git에 트래킹하지 않는다.** 추론 모델은 **builder 스테이지에서 MediaPipe 공식 CDN(`storage.googleapis.com/mediapipe-models/.../latest/`)에서 직접 다운로드하고 SHA256 해시로 검증**한 뒤 runtime 스테이지로 복사한다.
 
-> ⚠️ `.gitignore`에 `models/*.task` 규칙이 있으나, 이 패턴은 슬래시가 중간에 있어 **레포 루트에 앵커**되어 `assets/models/...` 경로에는 매칭되지 않는다(`git check-ignore`로 확인 — 미무시). 즉 모델 파일은 의도대로 추적되고 있다. lite 모델은 5.5 MB로 git blob 부담이 없고 사전학습 가중치라 거의 변경되지 않으므로, v1에서는 레포 포함을 유지한다.
+| 컨테이너 | 모델 | URL (`/latest/`) | SHA256 |
+|---|---|---|---|
+| WS 추론 (`Dockerfile`) | lite | `.../pose_landmarker_lite/float16/latest/pose_landmarker_lite.task` | `59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a` |
+| Overlay (`Dockerfile.overlay`) | full | `.../pose_landmarker_full/float16/latest/pose_landmarker_full.task` | `4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad` |
 
-**방식.** 빌드 컨텍스트에서 `COPY`(§3-4 Dockerfile 예시) — runtime 스테이지가 `assets/models/`를 복사한다. 모델 경로·이름은 `MediaPipePoseConfig`(`config.py`)가 단일 정답이며, 컨테이너 내 경로는 `CHOBO_MEDIAPIPE_POSE__MODEL_PATH`로 override 가능하다.
+**검증 흐름.** builder 스테이지 `RUN`이 `python -c "urllib.request.urlretrieve(...)"`로 다운로드하고 `sha256sum -c -`로 해시를 검증한다. URL·SHA는 `ARG`로 노출돼 빌드 시 override 가능하다.
+
+**보장되는 것.**
+- **검증 모델 = 배포 모델 동일성**: 어제(2026-05-28) Stage J 14건 + 실서비스 1건 + 시각 검증에 쓰인 full 모델의 SHA가 Dockerfile에 박혀 있으므로, 이 SHA가 통과한 이미지는 검증과 동일한 가중치로 동작한다.
+- **누락·변조 감지**: SHA 불일치(파일 부재 포함)는 빌드 단계에서 즉시 실패한다 — 2026-05-28 full 누락 회귀처럼 EC2 런타임에 가서야 드러나는 형태의 사고가 차단된다.
+- **Google CDN 갱신 감지**: Google이 `/latest/`를 다른 가중치로 교체하면 SHA mismatch로 빌드가 깨져 즉시 알게 된다. 검증 없이 새 모델로 슬그머니 옮겨가는 일이 없다.
+
+**이중 방어선 — CI test 잡도 같은 검증을 수행한다.** `build-push` 잡의 Dockerfile builder가 SHA를 검증하기 전, 그보다 빠른 `test` 잡(`.github/workflows/deploy.yml`)이 동일 URL/SHA로 lite·full을 받아 (1) `sha256sum -c`로 1차 검증한 뒤, (2) `tests/integration/test_pose_model_smoke.py`가 파일 SHA·MediaPipe `PoseLandmarker.create_from_options()` 가능 여부까지 명시적으로 확인한다. test 잡이 깨지면 build-push·deploy 모두 needs 체인으로 차단된다. SHA 갱신 시 Dockerfile ARG와 `deploy.yml` env 두 군데를 같은 값으로 유지한다.
+
+**Trade-off.** 자체 S3 호스팅이 더 견고하지만, v1은 `/latest/` + SHA pin으로 충분하다 — Google CDN 가용성·URL 안정성에 의존한다는 점만 명시.
+
+**로컬 개발.** `CHOBO_MEDIAPIPE_POSE__MODEL_PATH` 환경변수로 임의 경로 지정 가능. 작업자 머신에 한 번 받아둔 `.task` 파일을 그대로 쓰면 된다. 모델 경로·이름의 단일 정답은 `MediaPipePoseConfig`(`config.py`).
+
+> **history**. 2026-05-22까지는 lite 모델이 git 트래킹돼 빌드 컨텍스트 `COPY`로 들어갔다(커밋 `46de5ed`). 2026-05-28 PR #9 머지 후 EC2 overlay에서 full 누락이 드러나면서, **lite·full 모두 빌드 시 SHA fetch + 검증** 방식으로 통일했다(2026-05-29). git 트래킹돼 있던 lite는 `git rm --cached`로 인덱스에서 제거.
 
 ---
 

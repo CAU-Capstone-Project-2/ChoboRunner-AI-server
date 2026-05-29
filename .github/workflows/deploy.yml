@@ -18,6 +18,12 @@ on:
 env:
   IMAGE: jaemin1340/capstone2-ai
   OVERLAY_IMG: jaemin1340/capstone2-ai-overlay
+  # MediaPipe 모델 URL·SHA — Dockerfile/Dockerfile.overlay의 ARG와 동일 값.
+  # 두 곳을 같은 값으로 유지해야 한다 (모델 갱신 시 둘 다 갱신).
+  POSE_LITE_URL: https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task
+  POSE_LITE_SHA256: 59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a
+  POSE_FULL_URL: https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task
+  POSE_FULL_SHA256: 4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad
 jobs:
   # ── 배포 전 테스트 게이트 (docs/ci-cd-pipeline §8 #7) ──
   test:
@@ -43,7 +49,27 @@ jobs:
       - name: 의존성 설치 (dev extras 포함)
         run: pip install ".[dev]" # pyproject [project.optional-dependencies] dev
 
+      - name: MediaPipe 모델 fetch + SHA256 검증 (lite + full)
+        # 모델은 git에 트래킹하지 않는다 (docs/docker-container §4). bare runner에서
+        # pytest가 통합 테스트를 실제 모델로 실행하도록 미리 받아둔다.
+        #   - lite: AppConfig 기본 경로(assets/models/pose_landmarker_lite.task)에 배치
+        #           → test_stream_pipeline 등 model 기반 통합 테스트가 skip 없이 실행
+        #   - full: 별도 경로(assets/models/pose_landmarker_full.task)에 배치, env로 노출
+        #           → test_pose_model_smoke.py가 SHA + load 검증
+        # Dockerfile 빌드와 동일한 SHA를 두 단계에서 검증 — 이중 방어선.
+        run: |
+          mkdir -p assets/models
+          python -c "import urllib.request; urllib.request.urlretrieve('$POSE_LITE_URL', 'assets/models/pose_landmarker_lite.task')"
+          echo "$POSE_LITE_SHA256  assets/models/pose_landmarker_lite.task" | sha256sum -c -
+          python -c "import urllib.request; urllib.request.urlretrieve('$POSE_FULL_URL', 'assets/models/pose_landmarker_full.task')"
+          echo "$POSE_FULL_SHA256  assets/models/pose_landmarker_full.task" | sha256sum -c -
+
       - name: pytest 실행
+        # 모델 SHA·load 검증 케이스가 활성화되도록 expected SHA·full 경로를 환경변수로 전달.
+        env:
+          POSE_LITE_SHA256: ${{ env.POSE_LITE_SHA256 }}
+          POSE_FULL_SHA256: ${{ env.POSE_FULL_SHA256 }}
+          POSE_FULL_MODEL_PATH: assets/models/pose_landmarker_full.task
         run: pytest # testpaths = ["tests"] (pyproject)
 
   # ── 이미지 빌드·푸시 (docs/ci-cd-pipeline §3) ──
