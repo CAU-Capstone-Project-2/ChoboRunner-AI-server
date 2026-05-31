@@ -334,6 +334,18 @@ class FootStrikeConfig(BaseModel):
         le=1.0,
         description="heel + foot_index 분석측 2점 visibility 임계 (docs §5-7 정합, ankle 제외). 미달 시 foot_strike=NaN/Uncertain. ⚠️ 파일럿 보정.",
     )
+    outlier_abs_deg_max: float = Field(
+        default=90.0,
+        gt=0.0,
+        description=(
+            "Frame-level outlier reject 임계 (°). IC ± window 안에서 "
+            "|fsp_deg| > 본 값 frame은 stride 평균 산출에서 제외. 근거: 인간 "
+            "발 각도 물리 상한(~70°) + atan2 wrap-around(±180°) 식별. "
+            "FULL 12영상 분석(2026-05-31)에서 RFS-intent 영상 초반 wrap "
+            "frame 식별 후 reject 적용 시 RFS-MFS overlap 6.37°→3.13°(-50%), "
+            "정합률 37%→72% 회복 확인."
+        ),
+    )
 
 
 class KneeFlexionConfig(BaseModel):
