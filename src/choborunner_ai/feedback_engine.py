@@ -450,9 +450,37 @@ def compute_feedback_messages(ctx: FeedbackContext) -> list[FeedbackMessage]:
         )
 
     # ── 출력 한도 적용 (docs §3-5, lock 8-G-6/7) ──
+    # 화면 한도(최대 3개)는 본 함수가 담당. TTS 슬롯(cycle당 1개)은 별도 헬퍼
+    # `_assign_tts_slot`이 담당 — 호출자가 빈도 dedup 이후에 적용한다 (5/27 정독
+    # 확정: 슬롯 부여를 dedup 이전에 두면 priority 1이 cooldown으로 drop된 cycle
+    # 에서 priority 2가 이미 tts_enabled=False로 override된 채 송신되는 버그).
     messages.sort(key=lambda m: m.priority)
-    messages = messages[:3]  # 화면 한도 3개
+    messages = messages[:3]
+    return messages
 
+
+def _assign_tts_slot(messages: list[FeedbackMessage]) -> list[FeedbackMessage]:
+    """cycle당 TTS 1개 한도 강제 (docs/2-3-6 §3-5).
+
+    priority 정렬을 가정한 입력 순서 그대로 순회. 첫 tts_enabled=True 메시지에만
+    슬롯 부여, 이후 tts_enabled=True 메시지는 ``model_copy``로 False override.
+
+    ⚠️ 호출 위치 — 빈도 dedup 이후 (실제 송신 집합 한정):
+    - mid-stream: ``StreamPipeline._filter_by_frequency`` 직후
+    - finalize: ``build_analysis_result``에서 ``compute_feedback_messages`` 직후
+      (finalize 경로는 별도 dedup 미적용 — 직접 호출)
+
+    슬롯 부여를 dedup 이전에 두면 priority 1이 cooldown으로 drop된 cycle에서
+    priority 2가 이미 tts_enabled=False로 override된 채 송신되는 버그가 발생한다
+    (5/27 정독 확정). 본 헬퍼는 dedup 결과 list에 대해서만 슬롯을 부여한다.
+
+    Args:
+        messages: priority 정렬 가정 list[FeedbackMessage]. 빈 list 허용.
+
+    Returns:
+        동일 길이 list. tts_enabled가 첫 True 메시지만 유지, 나머지는 False로
+        override된 새 ``FeedbackMessage`` 인스턴스.
+    """
     tts_kept = False
     final_messages: list[FeedbackMessage] = []
     for msg in messages:
@@ -464,5 +492,4 @@ def compute_feedback_messages(ctx: FeedbackContext) -> list[FeedbackMessage]:
                 final_messages.append(msg)
         else:
             final_messages.append(msg)
-
     return final_messages
