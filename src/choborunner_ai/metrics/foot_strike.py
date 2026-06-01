@@ -306,7 +306,10 @@ def compute_at_ic(
             if pl is None:
                 continue
             v = foot_strike_deg(pl, analysis_side, direction, cfg)
-            if math.isfinite(v):
+            # outlier reject (config.py:cfg.outlier_abs_deg_max, default 90°):
+            # 인간 발 각도 물리 상한(~70°) + atan2 wrap-around(±180°) 식별 frame
+            # 제외 후 평균 (2026-05-31 FULL 12영상 분석 입증, RFS 정합 37→72%).
+            if math.isfinite(v) and abs(v) <= cfg.outlier_abs_deg_max:
                 finite_vals.append(v)
 
         window_valid = len(finite_vals)

@@ -267,3 +267,113 @@ def test_direction_invalid_raises(cfg: FootStrikeConfig):
     pl = make_pose(theta_foot_deg=10.0)
     with pytest.raises(ValueError, match="direction"):
         foot_strike_deg(pl, "left", "diagonal", cfg)  # type: ignore[arg-type]
+
+
+# ============================================================
+# F. outlier reject (compute_at_ic 안 frame-level)
+# ============================================================
+#
+# 2026-05-31 FULL 12영상 분석에서 RFS-intent 영상 초반 wrap-around
+# frame(|fsp_deg|>90°)이 stride 평균을 음수쪽으로 끌어내려 RFS→FFS
+# 오분류를 야기함. cfg.outlier_abs_deg_max(default 90°) frame-level
+# reject로 정합률 37→72% 회복 검증 (어제 분석 자산).
+
+
+def test_outlier_reject_wrap_frame_excluded_from_avg(cfg: FootStrikeConfig):
+    """window 안 wrap frame(|deg|>90°) 1건 → reject 후 정상 frame 평균만 산출.
+
+    window=[θ=10°, θ=120°, θ=10°] (l2r). reject 없으면 평균≈46.7°.
+    reject 후 정상 2 frame만으로 평균=10°.
+    """
+    series = []
+    for i in range(10):
+        if i == 5:  # IC frame 중심에 wrap-around 1건
+            series.append(make_pose(theta_foot_deg=120.0))
+        else:
+            series.append(make_pose(theta_foot_deg=10.0))
+    results = compute_at_ic(
+        series, ic_indices=[5], analysis_side="left",
+        direction="left_to_right", cfg=cfg,
+    )
+    r = results[0]
+    assert r.is_valid
+    # window=[i=4, 5, 6]. i=5 wrap 제거 → 정상 2 frame(10°) 평균=10°
+    assert abs(r.deg - 10.0) < 1e-3, (
+        f"wrap frame 미제거 시 ≈46.7°, 정상 reject 후 10° 기대. 실측 {r.deg:.2f}"
+    )
+    assert r.classification == "rfs"
+    # window_valid_count는 reject 후 finite_vals 길이로 감소
+    assert r.window_valid_count == 2
+    assert r.window_total_count == 3
+
+
+def test_outlier_reject_rfs_video_pattern_recovers_classification(
+    cfg: FootStrikeConfig,
+):
+    """RFS 영상 패턴 — 초반 wrap + 정상 RFS frame 조합. reject 후 RFS 분류 회복."""
+    # 시뮬: IC frame ic=5에서 window=[wrap, +10° RFS, +12° RFS].
+    # reject 없으면 평균 ~ (-130 + 10 + 12)/3 = -36 (FFS 오분류).
+    # reject 후 평균 = (10 + 12)/2 = 11° (RFS 정합).
+    series = []
+    for i in range(10):
+        if i == 4:
+            series.append(make_pose(theta_foot_deg=-130.0))  # wrap-around outlier
+        elif i == 5:
+            series.append(make_pose(theta_foot_deg=10.0))
+        elif i == 6:
+            series.append(make_pose(theta_foot_deg=12.0))
+        else:
+            series.append(make_pose(theta_foot_deg=8.0))
+
+    results = compute_at_ic(
+        series, ic_indices=[5], analysis_side="left",
+        direction="left_to_right", cfg=cfg,
+    )
+    r = results[0]
+    assert r.is_valid
+    # reject 후 정상 2 frame ((10+12)/2 = 11°) → RFS
+    assert r.deg == pytest.approx(11.0, abs=1e-3)
+    assert r.classification == "rfs", (
+        f"wrap frame 미제거 시 FFS 오분류. reject 후 RFS 회복 기대 — 실측 {r.classification} (deg={r.deg:.2f})"
+    )
+
+
+def test_outlier_reject_normal_stride_unchanged(cfg: FootStrikeConfig):
+    """정상 stride (outlier 없음) → reject가 결과를 안 바꿈 (무부작용 불변).
+
+    test_ic_window_full_valid와 동일 입력 — outlier 없는 모든 frame이 +10° RFS.
+    reject 적용 전후 deg / classification / window_valid_count 모두 동일.
+    """
+    series = [make_pose(theta_foot_deg=10.0) for _ in range(10)]
+    results = compute_at_ic(
+        series, ic_indices=[5], analysis_side="left",
+        direction="left_to_right", cfg=cfg,
+    )
+    r = results[0]
+    assert r.is_valid
+    assert abs(r.deg - 10.0) < 1e-3  # 무부작용
+    assert r.classification == "rfs"
+    assert r.window_valid_count == 3
+    assert r.window_total_count == 3
+
+
+def test_outlier_reject_all_outliers_graceful_uncertain(cfg: FootStrikeConfig):
+    """전체 window가 outlier (|deg|>90°만) → finite_vals 비어서 50% 게이트로 stride 제외, crash X."""
+    series = []
+    for i in range(10):
+        # window=[i=4, 5, 6] 모두 wrap-around (110°)
+        if i in (4, 5, 6):
+            series.append(make_pose(theta_foot_deg=110.0))
+        else:
+            series.append(make_pose(theta_foot_deg=10.0))
+    results = compute_at_ic(
+        series, ic_indices=[5], analysis_side="left",
+        direction="left_to_right", cfg=cfg,
+    )
+    r = results[0]
+    # window=3 frame 모두 outlier 제거 → window_valid=0 → 50% 게이트 미달
+    assert r.window_valid_count == 0
+    assert r.window_total_count == 3
+    assert not r.is_valid
+    assert not math.isfinite(r.deg)
+    assert r.classification is None  # graceful Uncertain
