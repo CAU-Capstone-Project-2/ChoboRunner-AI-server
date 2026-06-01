@@ -259,10 +259,17 @@ class StreamPipeline(Pipeline):
 
         feedback_messages: Optional[list[FeedbackMessage]] = None
         if stage == "analyzing":
+            # ⚠️ TTS 슬롯 부여 순서 (5/27 정독 확정 fix):
+            # candidates → 빈도 dedup → 슬롯 부여. 슬롯 부여를 dedup 이전에 두면
+            # priority 1이 cooldown으로 drop된 cycle에서 priority 2가 이미
+            # tts_enabled=False로 override된 채 송신되는 버그.
+            from choborunner_ai.feedback_engine import _assign_tts_slot
+
             candidates = self._compute_feedback_candidates(
                 foot_results, knee_results, trunk_results
             )
             kept = self._filter_by_frequency(candidates)
+            kept = _assign_tts_slot(kept)
             feedback_messages = kept if kept else None
 
         return AnalysisProgressMessage(

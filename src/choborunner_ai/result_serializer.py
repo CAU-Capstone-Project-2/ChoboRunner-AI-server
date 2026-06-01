@@ -489,6 +489,7 @@ def build_analysis_result(
     from choborunner_ai.feedback_engine import (
         REASON_CODE_USER_MESSAGES,
         FeedbackContext,
+        _assign_tts_slot,
         compute_feedback_messages,
     )
     from choborunner_ai.quality_gate import compute_response_status
@@ -559,7 +560,11 @@ def build_analysis_result(
         trunk_iqr=(trunk_stats.iqr[0], trunk_stats.iqr[1]) if trunk_stats.n_strides > 0 else None,
         uncertain_stride_count=uncertain_count,
     )
-    feedback_messages = compute_feedback_messages(ctx)
+    # ⚠️ TTS 슬롯 부여 — compute_feedback_messages는 화면 한도(<=3)만 적용,
+    # cycle당 TTS 1개 슬롯 부여는 _assign_tts_slot이 담당 (5/27 정독 fix 정합).
+    # finalize 경로는 빈도 dedup 미적용 — compute_feedback_messages 결과를 그대로
+    # 슬롯 부여 헬퍼에 통과시킨다.
+    feedback_messages = _assign_tts_slot(compute_feedback_messages(ctx))
 
     # 7. QualitySummary
     quality_summary = _build_quality_summary(
